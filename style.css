@@ -111,3 +111,13 @@ ul.changes li { margin-bottom: 3px; }
   .board { grid-template-columns: repeat(5, 78vw); }
 }
 @media (prefers-reduced-motion: no-preference) { .node .dot, .nav { transition: background .15s, box-shadow .15s; } }
+
+/* pilot bars and the invitation tree */
+.bars{display:flex;align-items:flex-end;gap:10px;height:160px;padding-top:8px}
+.bar-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
+.bar{width:100%;max-width:42px;min-height:2px;border-radius:6px 6px 0 0;background:var(--green)}
+.tree,.tree ul{list-style:none;margin:0;padding-inline-start:18px}
+.tree>li{padding-inline-start:0}
+.tree li{position:relative;padding:5px 0}
+.tree ul li::before{content:"";position:absolute;inset-inline-start:-12px;top:0;bottom:50%;border-inline-start:1px solid var(--line);border-bottom:1px solid var(--line);width:10px}
+.tree .who{font-weight:600}

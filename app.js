@@ -6,11 +6,11 @@ const sb = supabase.createClient(STRIVE.url, STRIVE.key, { auth: { persistSessio
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const USD = 3.2; // rough rate, totals only
-const VIEWS = { overview: ['סקירה', 'הגרסה שנבחרה מול זו שלפניה'], versions: ['גרסאות', 'מה שינינו בכל גרסה, מה רצינו ללמוד, ומה למדנו'], tasks: ['משימות', 'רעיון, מתוכנן, בעבודה, מחכה, יצא בגרסה'], people: ['משתמשים', 'אישורים, דיווחים, וכמה חוזרים'], costs: ['עלויות', 'כמה זה עולה בחודש'], crashes: ['תקלות', 'דיווחי קריסה אנונימיים לפי גרסה'] };
+const VIEWS = { pilot: ['פיילוט', 'מה קורה בין החברים, שבוע אחרי שבוע'], sources: ['חיבורים', 'Garmin ו-Strava של כל משתמש: מה מחובר, מה הגיע ומתי'], invites: ['עץ הזמנות', 'מי הזמין את מי, ומה עוד פתוח'], leaving: ['עוזבים', 'חשבונות שביקשו מחיקה, ומתי הם נמחקים'], overview: ['סקירה', 'הגרסה שנבחרה מול זו שלפניה'], versions: ['גרסאות', 'מה שינינו בכל גרסה, מה רצינו ללמוד, ומה למדנו'], tasks: ['משימות', 'רעיון, מתוכנן, בעבודה, מחכה, יצא בגרסה'], people: ['משתמשים', 'אישורים, דיווחים, וכמה חוזרים'], costs: ['עלויות', 'כמה זה עולה בחודש'], crashes: ['תקלות', 'דיווחי קריסה אנונימיים לפי גרסה'] };
 const STATUS = [['idea', 'רעיון'], ['planned', 'מתוכנן'], ['doing', 'בעבודה'], ['waiting', 'מחכה'], ['done', 'יצא']];
 const AREAS = { garmin: 'Garmin', apple: 'Apple', social: 'חברתי', data: 'נתונים', store: 'חנות', design: 'עיצוב', money: 'כסף' };
 const EVENTS = { opened: 'ימי שימוש', planned_run: 'ריצות שתוכננו', asked_to_join: 'בקשות הצטרפות', joined: 'הצטרפויות', ran_together: 'ריצות ביחד', invited: 'הזמנות', connected_calendar: 'חיבורי יומן', imported_history: 'ייבוא היסטוריה', signed_in: 'כניסות לחשבון' };
-let D = { versions: [], tasks: [], events: [], profiles: [], costs: [], crashes: [], reports: [], garmin: 0 }, view = 'overview', pick = 'all', onlyPick = false, me = null;
+let D = { versions: [], tasks: [], events: [], profiles: [], costs: [], crashes: [], reports: [], garmin: 0, sources: [], invites: [], leaving: [], weeks: [], strava: null }, view = 'overview', pick = 'all', onlyPick = false, me = null;
 
 const toast = (t) => { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => (el.hidden = true), 2600); };
 const day = (d) => (d ? new Date(d).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric', year: '2-digit' }) : '');
@@ -89,7 +89,11 @@ async function load() {
     all(sb.from('reports').select('id, text, handled, created_at').order('created_at', { ascending: false })),
     sb.from('usage_events').select('id', { count: 'exact', head: true }).eq('event', 'connected_garmin').then((r) => r.count ?? 0),
   ]);
-  D = { versions, tasks, events, profiles, costs, crashes, reports, garmin };
+  // The owner-only views: each is a function on the server that answers only to the owner. Before migration 007 runs they answer nothing.
+  const [sources, invites, leaving, weeks] = await Promise.all([all(sb.rpc('owner_sources')), all(sb.rpc('owner_invites')), all(sb.rpc('owner_leaving')), all(sb.rpc('owner_activity', { weeks: 8 }))]);
+  weeks.sort((a, b) => String(a.week).localeCompare(String(b.week))); // oldest first
+  D = { versions, tasks, events, profiles, costs, crashes, reports, garmin, sources, invites, leaving, weeks, strava: D.strava };
+  $('#leave-badge').hidden = !leaving.length; $('#leave-badge').textContent = leaving.length;
   const wait = profiles.filter((p) => p.status === 'pending').length; $('#wait-badge').hidden = !wait; $('#wait-badge').textContent = wait;
   if (pick !== 'all' && !versions.some((v) => v.version === pick)) pick = 'all';
 }
@@ -177,6 +181,102 @@ R.overview = () => {
     </div>
   </div>`;
 };
+
+// ---------- pilot: what happens between friends, week by week ----------
+const COLS = [['friendships', 'חברויות חדשות'], ['planned', 'ריצות שתוכננו'], ['asked', 'בקשות להצטרף'], ['joined', 'אישורים'], ['runs_in', 'ריצות שהגיעו מ-Garmin/Strava'], ['shared', 'ריצות שחברים ראו'], ['kudos', 'פרגונים'], ['comments', 'תגובות']];
+const ago = (d) => { if (!d) return '—'; const h = (Date.now() - new Date(d)) / 36e5; return h < 1 ? 'לפני פחות משעה' : h < 48 ? `לפני ${Math.round(h)} שע׳` : `לפני ${Math.round(h / 24)} ימים`; };
+R.pilot = () => {
+  const w = D.weeks, last = w[w.length - 1] ?? {}, prev = w[w.length - 2] ?? null, n = (r, k) => Number(r?.[k] ?? 0);
+  const approved = D.profiles.filter((p) => p.status === 'approved').length, active = D.sources.filter((x) => x.last_run && (Date.now() - new Date(x.last_run)) / 864e5 <= 7).length;
+  if (!w.length) return '<div class="panel empty">עוד אין נתוני פיילוט. הם מופיעים אחרי שינוי מסד הנתונים 007, ומתמלאים כשחברים מצטרפים.</div>';
+  const max = Math.max(1, ...w.map((r) => n(r, 'shared') + n(r, 'planned')));
+  return `
+  <div class="grid g4">
+    ${kpi('משתתפים מאושרים', fmt(approved), `<div class="delta flat">יעד: 10 עד 20</div>`)}
+    ${kpi('רצו השבוע (ריצה מהשעון)', fmt(active), `<div class="delta flat">מתוך ${fmt(D.sources.length)} עם חשבון</div>`)}
+    ${kpi('ריצות שתוכננו השבוע', fmt(n(last, 'planned')), prev ? delta(n(last, 'planned'), n(prev, 'planned')).replace(/מול .*?</, 'מול שבוע שעבר<') : '')}
+    ${kpi('הצטרפויות השבוע', fmt(n(last, 'joined')), prev ? delta(n(last, 'joined'), n(prev, 'joined')).replace(/מול .*?</, 'מול שבוע שעבר<') : '')}
+  </div>
+  <div class="section panel"><h2>שבוע אחרי שבוע</h2>
+    <table><thead><tr><th>שבוע מ-</th>${COLS.map(([, l]) => `<th class="n">${l}</th>`).join('')}</tr></thead><tbody>
+    ${[...w].reverse().map((r) => `<tr><td>${day(r.week)}</td>${COLS.map(([k]) => `<td class="n">${fmt(n(r, k))}</td>`).join('')}</tr>`).join('')}
+    </tbody></table>
+    <p class="mute small">ספירות בלבד, בלי שמות. ״ריצות שחברים ראו״ סופר כל ריצה שעלתה לשרת כדי שחבר יראה אותה; היא נמחקת אחרי 14 יום.</p>
+  </div>
+  <div class="section panel"><h2>פעילות בין חברים</h2><div class="bars" role="img" aria-label="ריצות שתוכננו וריצות שחברים ראו, לפי שבוע">
+    ${w.map((r) => `<div class="bar-col"><div class="bar" style="height:${Math.round(((n(r, 'shared') + n(r, 'planned')) / max) * 100)}%" title="${day(r.week)}: ${n(r, 'planned')} תוכננו, ${n(r, 'shared')} נראו"></div><span class="small mute">${day(r.week).slice(0, -3)}</span></div>`).join('')}
+  </div></div>`;
+};
+
+// ---------- sources: Garmin and Strava health per person ----------
+const health = (x) => {
+  if (!x.garmin_since) return ['p-mute', 'לא מחובר'];
+  const codes = String(x.garmin_codes ?? ''), bad = /401|403/.test(codes);
+  if (x.garmin_token_end && new Date(x.garmin_token_end) < new Date() && !x.garmin_push) return ['p-bad', 'החיבור פג'];
+  if (bad) return ['p-bad', 'Garmin סירבה להיסטוריה'];
+  if (!x.garmin_push) return (Date.now() - new Date(x.garmin_since)) / 36e5 > 24 ? ['p-wait', 'מחובר, שום ריצה לא הגיעה'] : ['p-wait', 'מחכה לריצה ראשונה'];
+  return (Date.now() - new Date(x.garmin_push)) / 864e5 > 14 ? ['p-wait', 'שקט יותר משבועיים'] : ['p-ok', 'עובד'];
+};
+R.sources = () => {
+  const list = D.sources, g = list.filter((x) => x.garmin_since).length, st = list.filter((x) => x.strava_since).length, sick = list.filter((x) => ['p-bad', 'p-wait'].includes(health(x)[0]) && x.garmin_since).length;
+  return `
+  <div class="grid g4">
+    ${kpi('מחוברים ל-Garmin', fmt(g), `<div class="delta flat">מתוך ${fmt(list.length)}</div>`)}
+    ${kpi('צריכים בדיקה', `<span class="${sick ? 'down' : ''}">${fmt(sick)}</span>`, '<div class="delta flat">Garmin לא שולחת או סירבה</div>')}
+    ${kpi('מחוברים ל-Strava', fmt(st), '<div class="delta flat">קריאה בלבד</div>')}
+    ${kpi('ריצות על השרת', fmt(list.reduce((a, x) => a + Number(x.runs_garmin) + Number(x.runs_strava), 0)), '<div class="delta flat">תקצירים בלבד, בלי מסלול</div>')}
+  </div>
+  <div class="section panel"><h2>כל משתמש</h2>
+    ${list.length ? `<table><thead><tr><th>שם</th><th>Garmin</th><th>ריצה אחרונה מ-Garmin</th><th>היסטוריה</th><th class="n">ריצות Garmin</th><th>Strava</th><th class="n">ריצות Strava</th><th>יום ריצה אחרון</th></tr></thead><tbody>
+    ${list.map((x) => { const [c, t] = health(x); return `<tr><td>${esc(x.name || '—')}</td><td><span class="pill ${c}">${t}</span></td><td>${ago(x.garmin_push)}</td>
+      <td>${x.garmin_history ? `${day(x.garmin_history)} <span class="mute small">${esc(x.garmin_codes ?? '')}</span>` : '—'}</td><td class="n">${fmt(Number(x.runs_garmin))}</td>
+      <td>${x.strava_since ? `<span class="pill p-ok">מחובר</span> <span class="mute small">${ago(x.strava_push)}</span>` : '<span class="pill p-mute">לא</span>'}</td><td class="n">${fmt(Number(x.runs_strava))}</td><td>${x.last_run ? day(x.last_run) : '—'}</td></tr>`; }).join('')}
+    </tbody></table>` : '<div class="empty">אין עדיין נתונים. הם מופיעים אחרי שינוי מסד הנתונים 007.</div>'}
+    <p class="mute small">״היסטוריה״: מתי ביקשנו מ-Garmin שנתיים אחורה, ומה ענתה בכל צעד (202 = התקבל, 409 = כבר בוקש, 401/403 = אין הרשאה).</p>
+  </div>
+  <div class="section panel"><h2>Strava: מינוי לעדכונים</h2>
+    <p class="mute">אחרי ש-STRAVA_CLIENT_ID ו-STRAVA_CLIENT_SECRET נכנסו לסודות של Supabase, לוחצים פעם אחת. בלי זה ריצות חדשות מ-Strava לא מגיעות לבד.</p>
+    <div class="row"><button class="quiet" id="sv-check">לבדוק</button><button class="primary" id="sv-sub">ליצור מינוי</button><span id="sv-out" class="mute small">${esc(D.strava ?? '')}</span></div>
+  </div>`;
+};
+W.sources = () => {
+  const go = async (action) => {
+    $('#sv-out').textContent = 'שולח…';
+    const { data, error } = await sb.functions.invoke('strava-admin', { body: { action } });
+    const t = error ? `לא הצליח: ${error.message}` : data?.subscribed ? '✓ יש מינוי: ריצות חדשות מ-Strava יגיעו לבד' : data?.status ? `Strava לא יצרה מינוי (קוד ${data.status}). כדאי לבדוק את המפתחות` : 'אין מינוי עדיין';
+    D.strava = t; $('#sv-out').textContent = t;
+  };
+  $('#sv-check').onclick = () => go('list'); $('#sv-sub').onclick = () => go('subscribe');
+};
+
+// ---------- the invitation tree ----------
+R.invites = () => {
+  const used = D.invites.filter((i) => i.used_by), open = D.invites.filter((i) => !i.used_by && !i.revoked);
+  const kids = new Map(); for (const i of used) (kids.get(i.inviter) ?? kids.set(i.inviter, []).get(i.inviter)).push(i);
+  const names = new Map(D.profiles.map((p) => [p.id, p])), invitedIds = new Set(used.map((i) => i.used_by));
+  const roots = D.profiles.filter((p) => !invitedIds.has(p.id) && (p.is_owner || kids.has(p.id)));
+  const pill = (id) => { const s = names.get(id)?.status; return s === 'approved' ? '' : `<span class="pill ${s === 'pending' ? 'p-wait' : 'p-bad'}">${s === 'pending' ? 'מחכה' : esc(s ?? '')}</span>`; };
+  const node = (id, depth, seen) => { if (seen.has(id) || depth > 8) return ''; seen.add(id); const ch = kids.get(id) ?? [];
+    return `<li><span class="who">${esc(names.get(id)?.name || '—')}</span> ${pill(id)} ${ch.length ? `<span class="mute small">הזמין ${ch.length}</span>` : ''}${ch.length ? `<ul>${ch.map((i) => node(i.used_by, depth + 1, seen)).join('')}</ul>` : ''}</li>`; };
+  const seen = new Set();
+  return `
+  <div class="grid g4">
+    ${kpi('הזמנות שנוצלו', fmt(used.length))}${kpi('פתוחות', fmt(open.length))}${kpi('בוטלו', fmt(D.invites.filter((i) => i.revoked).length))}${kpi('שיעור ניצול', pct(used.length, D.invites.length))}
+  </div>
+  <div class="section grid g2">
+    <div class="panel"><h2>מי הזמין את מי</h2>${roots.length ? `<ul class="tree">${roots.map((p) => node(p.id, 0, seen)).join('')}</ul>` : '<div class="empty">עוד אין הזמנות שנוצלו</div>'}</div>
+    <div class="panel"><h2>הזמנות פתוחות</h2>${open.length ? `<table><thead><tr><th>מזמין</th><th>נוצרה</th><th>קוד</th></tr></thead><tbody>${open.map((i) => `<tr><td>${esc(i.inviter_name || '—')}</td><td>${day(i.created_at)}</td><td class="mute small">${esc(String(i.code).slice(0, 2))}••••</td></tr>`).join('')}</tbody></table>` : '<div class="empty">אין</div>'}
+    <p class="mute small">הקוד מוסתר: רק מי שקיבל אותו צריך לראות אותו.</p></div>
+  </div>`;
+};
+
+// ---------- accounts being deleted ----------
+R.leaving = () => D.leaving.length ? `
+  <div class="panel"><table><thead><tr><th>שם</th><th>ביקש מחיקה</th><th>יימחק ב-</th><th class="n">ימים שנשארו</th></tr></thead><tbody>
+  ${D.leaving.map((x) => { const left = Math.max(0, Math.ceil((new Date(x.leave_after) - Date.now()) / 864e5)); return `<tr><td>${esc(x.name || '—')}</td><td>${day(new Date(new Date(x.leave_after) - 30 * 864e5))}</td><td>${day(x.leave_after)}</td><td class="n">${left}</td></tr>`; }).join('')}
+  </tbody></table>
+  <p class="mute small">Garmin ו-Strava נותקו כבר ברגע הבקשה. אם האדם נכנס שוב לפני התאריך ולוחץ ״להישאר״, החשבון חוזר. אחרי התאריך הכול נמחק בלילה, אוטומטית.</p></div>`
+  : '<div class="panel empty">אף אחד לא ביקש למחוק חשבון.</div>';
 
 // ---------- versions ----------
 R.versions = () => {
