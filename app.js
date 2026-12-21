@@ -23,7 +23,7 @@ async function start() {
   const { data } = await sb.auth.getSession();
   if (!data.session) return gate('');
   const { data: p, error } = await sb.from('profiles').select('is_owner').eq('id', data.session.user.id).maybeSingle();
-  if (error || !p?.is_owner) { await sb.auth.signOut(); return gate('החשבון הזה אינו הבעלים של Strive.'); }
+  if (error || !p?.is_owner) { const mail = data.session.user.email ?? ''; await sb.auth.signOut(); return gate(`נכנסת עם ${mail}, והוא לא הבעלים של Strive. צריך להיכנס עם חשבון Google שמוגדר כבעלים בתוך Strive.`); }
   me = data.session.user; $('#gate').hidden = true; $('#app').hidden = false; $('#who').textContent = me.email ?? '';
   await load(); show(view);
 }
