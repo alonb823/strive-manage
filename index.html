@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Strive ניהול</title>
+<meta name="theme-color" content="#163d2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Strive ניהול">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="gate" class="gate" hidden>
+  <div class="gate-card">
+    <img src="icon.svg" alt="" width="64" height="64">
+    <h1>Strive ניהול</h1>
+    <p>גרסאות, נתונים, משימות, משתמשים ועלויות. רק לבעלים.</p>
+    <button id="signin" class="primary">כניסה עם Google</button>
+    <p id="gate-msg" class="mute small" role="status"></p>
+  </div>
+</div>
+
+<div id="app" class="shell" hidden>
+  <nav class="side" aria-label="אזורים">
+    <div class="brand"><img src="icon.svg" alt="" width="30" height="30"><span>Strive ניהול</span></div>
+    <button data-view="overview" class="nav on">סקירה</button>
+    <button data-view="versions" class="nav">גרסאות</button>
+    <button data-view="tasks" class="nav">משימות</button>
+    <button data-view="people" class="nav">משתמשים <span id="wait-badge" class="badge" hidden></span></button>
+    <button data-view="costs" class="nav">עלויות</button>
+    <button data-view="crashes" class="nav">תקלות</button>
+    <div class="side-foot">
+      <span id="who" class="mute small"></span>
+      <button id="refresh" class="link">רענון</button>
+      <button id="signout" class="link">יציאה</button>
+    </div>
+  </nav>
+  <main>
+    <header class="top">
+      <div>
+        <h1 id="title">סקירה</h1>
+        <p id="sub" class="mute"></p>
+      </div>
+    </header>
+    <section class="track" aria-label="גרסאות">
+      <div class="track-line"></div>
+      <div id="track" class="track-nodes"></div>
+    </section>
+    <div id="view"></div>
+  </main>
+</div>
+<div id="toast" class="toast" role="status" hidden></div>
+<script src="supabase.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
