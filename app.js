@@ -24,11 +24,51 @@ async function start() {
   if (!data.session) return gate('');
   const { data: p, error } = await sb.from('profiles').select('is_owner').eq('id', data.session.user.id).maybeSingle();
   if (error || !p?.is_owner) { const mail = data.session.user.email ?? ''; await sb.auth.signOut(); return gate(`נכנסת עם ${mail}, והוא לא הבעלים של Strive. צריך להיכנס עם חשבון Google של בעל הפרויקט.`); }
-  me = data.session.user; $('#gate').hidden = true; $('#app').hidden = false; $('#who').textContent = me.email ?? '';
+  me = data.session.user; $('#gate').hidden = true;
+  if (!(await locked())) return;
+  $('#app').hidden = false; $('#who').textContent = me.email ?? '';
   await load(); show(view);
 }
+
+// ---------- Touch ID on the Mac, Face ID on the iPhone (a passkey kept on this device) ----------
+const LOCK = 'strive.lock', b64 = (b) => btoa(String.fromCharCode(...new Uint8Array(b))), unb64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+const rnd = (n) => crypto.getRandomValues(new Uint8Array(n));
+const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
+let isOpen = false, hiddenAt = 0;
+function locked() {
+  return new Promise(async (done) => {
+    const cred = store.get(LOCK), fresh = sessionStorage.getItem('strive.fresh') === '1';
+    const ok = window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(() => false);
+    $('#app').hidden = true; $('#lock').hidden = false; $('#lock-msg').textContent = '';
+    if (!ok) { $('#lock-title').textContent = 'אין כאן זיהוי'; $('#lock-text').textContent = 'המכשיר או הדפדפן הזה לא תומך בטביעת אצבע או בזיהוי פנים, אז הניהול לא נפתח בו. פתחו ב-Chrome במק או ב-Safari באייפון.'; $('#unlock').hidden = true; return done(false); }
+    $('#unlock').hidden = false;
+    if (!cred && !fresh) { $('#lock-title').textContent = 'צריך להיכנס שוב'; $('#lock-text').textContent = 'כדי להגדיר טביעת אצבע או זיהוי פנים במכשיר הזה, צריך קודם להיכנס עם Google.'; $('#unlock').hidden = true; await sb.auth.signOut(); $('#lock').hidden = true; gate('היכנסו עם Google, ואז נגדיר את הזיהוי במכשיר הזה.'); return done(false); }
+    $('#lock-title').textContent = cred ? 'נעול' : 'הגדרת זיהוי במכשיר הזה';
+    $('#lock-text').textContent = cred ? 'פתיחה עם טביעת אצבע במחשב או זיהוי פנים בטלפון.' : 'מעכשיו הניהול ייפתח רק עם טביעת האצבע (במחשב) או זיהוי הפנים (בטלפון). לוחצים פעם אחת כדי להגדיר.';
+    $('#unlock').textContent = cred ? 'פתיחה' : 'הגדרה';
+    $('#unlock').onclick = async () => {
+      $('#lock-msg').textContent = '';
+      try {
+        if (!cred) {
+          const c = await navigator.credentials.create({ publicKey: { challenge: rnd(32), rp: { name: 'Strive ניהול', id: location.hostname }, user: { id: rnd(16), name: me.email ?? 'owner', displayName: 'Strive ניהול' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' }, timeout: 60000 } });
+          store.set(LOCK, b64(c.rawId)); sessionStorage.removeItem('strive.fresh');
+        } else {
+          const a = await navigator.credentials.get({ publicKey: { challenge: rnd(32), rpId: location.hostname, allowCredentials: [{ type: 'public-key', id: unb64(cred) }], userVerification: 'required', timeout: 60000 } });
+          if (!(new Uint8Array(a.response.authenticatorData)[32] & 4)) throw new Error('not verified');
+        }
+        isOpen = true; $('#lock').hidden = true; done(true);
+      } catch (e) { $('#lock-msg').textContent = e?.name === 'NotAllowedError' ? 'הזיהוי בוטל או לא הצליח. נסו שוב.' : 'הזיהוי לא עבד. נסו שוב.'; }
+    };
+  });
+}
+$('#lock-out').onclick = async () => { await sb.auth.signOut(); $('#lock').hidden = true; gate(''); };
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  if (isOpen && me && Date.now() - hiddenAt > 5 * 60 * 1000) { isOpen = false; locked().then((ok) => { if (ok) $('#app').hidden = false; }); }
+});
 function gate(msg) { $('#app').hidden = true; $('#gate').hidden = false; $('#gate-msg').textContent = msg; }
 $('#signin').onclick = async () => {
+  sessionStorage.setItem('strive.fresh', '1');
   $('#gate-msg').textContent = 'פותח את Google…';
   const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
   if (error) $('#gate-msg').textContent = 'הכניסה לא נפתחה. אפשר לנסות שוב.';
