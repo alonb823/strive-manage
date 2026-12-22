@@ -19,7 +19,7 @@ const BY_VERSION = ['overview', 'versions', 'crashes'];
 const STATUS = [['idea', 'רעיון'], ['planned', 'מתוכנן'], ['doing', 'בעבודה'], ['waiting', 'מחכה'], ['done', 'יצא']];
 const AREAS = { garmin: 'Garmin', apple: 'Apple', social: 'חברתי', data: 'נתונים', store: 'חנות', design: 'עיצוב', money: 'כסף' };
 const EVENTS = { opened: 'ימי שימוש', planned_run: 'ריצות שתוכננו', asked_to_join: 'בקשות הצטרפות', joined: 'הצטרפויות', ran_together: 'ריצות ביחד', invited: 'הזמנות', connected_calendar: 'חיבורי יומן', imported_history: 'ייבוא היסטוריה', signed_in: 'כניסות לחשבון' };
-let D = { versions: [], tasks: [], events: [], profiles: [], costs: [], crashes: [], reports: [], garmin: 0, sources: [], invites: [], leaving: [], weeks: [], anon: [], strava: null }, view = 'overview', pick = 'all', board = 'now', me = null, RAW = null;
+let D = { versions: [], tasks: [], events: [], profiles: [], costs: [], crashes: [], reports: [], garmin: 0, sources: [], invites: [], leaving: [], weeks: [], anon: [], strava: null }, view = 'overview', pick = 'all', board = 'now', me = null;
 
 const today = () => new Date().toLocaleDateString('sv-SE'); // the day here, not in London
 const toast = (t) => { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => (el.hidden = true), 2600); };
@@ -111,26 +111,24 @@ async function load() {
   const [sources, invites, leaving, weeks, anon] = await Promise.all([all(sb.rpc('owner_sources')), all(sb.rpc('owner_invites')), all(sb.rpc('owner_leaving')), all(sb.rpc('owner_activity', { weeks: 8 })), all(sb.rpc('owner_anon_weeks', { weeks: 12 }))]);
   weeks.sort((a, b) => String(a.week).localeCompare(String(b.week))); // oldest first
   D = { versions, tasks, events, profiles, costs, crashes, reports, garmin, sources, invites, leaving, weeks, anon, strava: D.strava };
-  RAW = { sources, crashes };
-  fromStoreOnly();
+  realOnly();
   const wait = profiles.filter((p) => p.status === 'pending').length; $('#wait-badge').hidden = !wait; $('#wait-badge').textContent = wait;
   $('#stale').hidden = !failed; $('#stale').textContent = failed ? 'חלק מהנתונים לא נטענו. אפשר ללחוץ על רענון.' : '';
   $('#read-at').textContent = `עודכן ${new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}`;
   if (pick !== 'all' && !versions.some((v) => v.version === pick)) pick = 'all';
 }
 
-// ---------- only people who came from the App Store are counted ----------
-/** The day the first version was really in the store, or null. Until then every number about people is 0: test phones are never counted. */
-const launch = () => D.versions.filter((v) => v.stage === 'store' && v.released && v.released <= today()).map((v) => v.released).sort()[0] ?? null;
-const people = () => { const from = launch(); return from ? D.profiles.filter((p) => !p.is_owner && String(p.created_at) >= from) : []; };
-function fromStoreOnly() {
-  const from = launch(), inStore = new Set(D.versions.filter((v) => v.stage === 'store').map((v) => v.version)), ids = new Set(people().map((p) => p.id));
-  const ok = (v, d) => !!from && inStore.has(v) && String(d) >= from;
-  D.events = D.events.filter((e) => ok(e.app_version, e.day)); D.crashes = D.crashes.filter((c) => ok(c.app_version, c.created_at));
+// ---------- live: only real people are counted ----------
+/** Everyone who signed up, without the owner. The trial accounts were deleted from the server on 22.12.2026. */
+const people = () => D.profiles.filter((p) => !p.is_owner);
+/** Our own trial builds (versions marked as a test) never enter a number. */
+function realOnly() {
+  const tests = new Set(D.versions.filter((v) => v.stage === 'test').map((v) => v.version)), ids = new Set(people().map((p) => p.id)), ok = (v) => !tests.has(v);
+  D.events = D.events.filter((e) => ok(e.app_version)); D.crashes = D.crashes.filter((c) => ok(c.app_version));
   D.sources = D.sources.filter((x) => ids.has(x.id)); D.garmin = D.sources.filter((x) => x.garmin_since).length;
-  D.invites = from ? D.invites.filter((i) => String(i.created_at) >= from) : []; D.weeks = from ? D.weeks.filter((w) => String(w.week) >= from.slice(0, 8)) : []; D.anon = from ? D.anon : [];
+  if (!ids.size) { D.weeks = []; D.anon = []; }
 }
-const zeroNote = () => (launch() ? '' : '<p class="quiet-note">האפליקציה עוד לא בחנות, לכן כל המספרים על אנשים הם 0. טלפונים של בדיקה לא נספרים.</p>');
+const zeroNote = () => (people().length ? '' : '<p class="quiet-note">עוד לא נכנסו משתמשים. המספרים יעלו לבד כשמישהו יירשם דרך קישור הזמנה.</p>');
 
 // ---------- numbers by version ----------
 function stats(v) {
@@ -276,7 +274,7 @@ const ago = (d) => { if (!d) return '—'; const h = (Date.now() - new Date(d)) 
 R.pilot = () => {
   const w = D.weeks, last = w[w.length - 1] ?? {}, prev = w[w.length - 2] ?? null, n = (r, k) => Number(r?.[k] ?? 0);
   const approved = people().filter((p) => p.status === 'approved').length, active = D.sources.filter((x) => x.last_run && (Date.now() - new Date(x.last_run)) / 864e5 <= 7).length;
-  if (!w.length) return `${zeroNote()}<div class="grid g4">${kpi('משתתפים מאושרים', '0')}${kpi('רצו השבוע', '0')}${kpi('ריצות שתוכננו השבוע', '0')}${kpi('הצטרפויות השבוע', '0')}</div><div class="section panel empty">כאן יופיע כל שבוע בשורה, מהיום שהאפליקציה בחנות.</div>`;
+  if (!w.length) return `${zeroNote()}<div class="grid g4">${kpi('משתתפים מאושרים', '0')}${kpi('רצו השבוע', '0')}${kpi('ריצות שתוכננו השבוע', '0')}${kpi('הצטרפויות השבוע', '0')}</div><div class="section panel empty">כאן יופיע כל שבוע בשורה, מהרגע שייכנס המשתמש הראשון.</div>`;
   const max = Math.max(1, ...w.map((r) => n(r, 'shared') + n(r, 'planned')));
   return `
   <div class="grid g4">
@@ -318,8 +316,6 @@ const health = (x) => {
   if (!x.garmin_push) return (Date.now() - new Date(x.garmin_since)) / 36e5 > 24 ? ['p-wait', 'מחובר, שום ריצה לא הגיעה'] : ['p-wait', 'מחכה לריצה ראשונה'];
   return (Date.now() - new Date(x.garmin_push)) / 864e5 > 14 ? ['p-wait', 'שקט יותר משבועיים'] : ['p-ok', 'עובד'];
 };
-/** Our own test phones, before the store: to see that a connection works. They are not in any number. */
-const trial = (list) => (launch() || !list.length ? '' : `<details class="section panel fold"><summary><span>טלפונים של בדיקה (${list.length})</span></summary><p class="mute small">לא נספרים בשום מקום. כאן רק כדי לראות שהחיבור עובד.</p><div class="wide"><table><tbody>${list.map((x) => { const [c, t] = health(x); return `<tr><td>${esc(x.name || '—')}</td><td><span class="pill ${c}">Garmin: ${t}</span></td><td class="mute small">ריצה אחרונה: ${ago(x.garmin_push)}</td><td class="n">${fmt(Number(x.runs_garmin))} ריצות</td></tr>`; }).join('')}</tbody></table></div></details>`);
 R.sources = () => {
   const list = D.sources, g = list.filter((x) => x.garmin_since).length, st = list.filter((x) => x.strava_since).length, sick = list.filter((x) => ['p-bad', 'p-wait'].includes(health(x)[0]) && x.garmin_since).length;
   return `${zeroNote()}
@@ -336,8 +332,7 @@ R.sources = () => {
       <td>${x.strava_since ? `<span class="pill p-ok">מחובר</span> <span class="mute small">${ago(x.strava_push)}</span>` : '<span class="pill p-mute">לא</span>'}</td><td class="n">${fmt(Number(x.runs_strava))}</td><td>${x.last_run ? day(x.last_run) : '—'}</td></tr>`; }).join('')}
     </tbody></table></div>` : '<div class="empty">אין עדיין נתונים</div>'}
     <p class="mute small">״היסטוריה״: מתי ביקשנו מ-Garmin שנתיים אחורה, ומה ענתה בכל צעד (202 = התקבל, 409 = כבר בוקש, 401/403 = אין הרשאה).</p>
-  </div>
-  ${trial(RAW?.sources ?? [])}`;
+  </div>`;
 };
 
 // ---------- the invitation tree ----------
