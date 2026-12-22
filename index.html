@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; connect-src https://kgmxthcrnmjujaewfbdm.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
 <title>Strive ניהול</title>
 <meta name="theme-color" content="#14213d">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -17,7 +20,7 @@
   <div class="gate-card">
     <img src="icon.svg" alt="" width="64" height="64">
     <h1>Strive ניהול</h1>
-    <p>גרסאות, נתונים, משימות, משתמשים ועלויות. נכנסים עם חשבון Google של בעל הפרויקט, החשבון שמחזיק את השרת. לא עם החשבון האישי שלך ב-Strive.</p>
+    <p>נכנסים עם חשבון Google של בעל הפרויקט, החשבון שמחזיק את השרת. לא עם החשבון האישי שלך ב-Strive.</p>
     <button id="signin" class="primary">כניסה עם Google</button>
     <p id="gate-msg" class="mute small" role="status"></p>
   </div>
@@ -37,18 +40,16 @@
 <div id="app" class="shell" hidden>
   <nav class="side" aria-label="אזורים">
     <div class="brand"><img src="icon.svg" alt="" width="30" height="30"><span>Strive ניהול</span></div>
-    <button data-view="overview" class="nav on">סקירה</button>
-    <button data-view="versions" class="nav">גרסאות</button>
-    <button data-view="tasks" class="nav">משימות</button>
-    <button data-view="people" class="nav">משתמשים <span id="wait-badge" class="badge" hidden></span></button>
-    <button data-view="pilot" class="nav">פיילוט</button>
-    <button data-view="sources" class="nav">חיבורים</button>
-    <button data-view="invites" class="nav">עץ הזמנות</button>
-    <button data-view="leaving" class="nav">עוזבים <span id="leave-badge" class="badge" hidden></span></button>
-    <button data-view="costs" class="nav">עלויות</button>
-    <button data-view="crashes" class="nav">תקלות</button>
+    <button data-area="overview" class="nav on">סקירה</button>
+    <button data-area="progress" class="nav">סטטוס התקדמות</button>
+    <button data-area="tasks" class="nav">משימות</button>
+    <button data-area="versions" class="nav">גרסאות</button>
+    <button data-area="people" class="nav">אנשים <span id="wait-badge" class="badge" hidden></span></button>
+    <button data-area="pilot" class="nav">פעילות</button>
+    <button data-area="system" class="nav">מערכת</button>
     <div class="side-foot">
       <span id="who" class="mute small"></span>
+      <span id="read-at" class="mute small"></span>
       <button id="refresh" class="link">רענון</button>
       <button id="signout" class="link">יציאה</button>
     </div>
@@ -60,7 +61,9 @@
         <p id="sub" class="mute"></p>
       </div>
     </header>
-    <section class="track" aria-label="גרסאות">
+    <p id="stale" class="note-bad" role="status" hidden></p>
+    <div id="parts" class="parts" hidden></div>
+    <section class="track" id="track-box" aria-label="גרסאות">
       <div class="track-line"></div>
       <div id="track" class="track-nodes"></div>
     </section>
