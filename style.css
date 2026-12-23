@@ -208,3 +208,7 @@ main { min-width: 0; }
 .tried li::before { content: "○"; position: absolute; inset-inline-start: 0; } .tried li.d { color: var(--ink); } .tried li.d::before { content: "✓"; color: var(--green); font-weight: 700; }
 .later { margin-top: 10px; } .here td { font-weight: 700; }
 @media (max-width: 760px) { .ideas li { grid-template-columns: 24px 1fr; } .ideas .acts { grid-column: 2; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; } .acts button { min-height: 44px; } }
+/* ---------- documents ---------- */
+.doc { display: grid; gap: 10px; align-content: start; } .doc h2, .doc p { margin: 0; } .doc a.primary, .doc a.quiet, .pick { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; cursor: pointer; min-height: 44px; } .doc a.primary { color: #fff; } .doc a.quiet, .pick { color: var(--ink); }
+.pick input { position: absolute; opacity: 0; width: 1px; height: 1px; padding: 0; border: 0; } .pick:focus-within { outline: 2px solid var(--orange); outline-offset: 2px; }
+.doc p a { color: var(--green); font-weight: 600; }

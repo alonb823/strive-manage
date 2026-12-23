@@ -10,16 +10,16 @@ const USD = 3.2; // rough rate, totals only
 const VIEWS = {
   overview: ['סקירה', 'מה מחכה לך, ומה קורה עכשיו'], progress: ['סטטוס התקדמות', 'איפה אנחנו, מה חסר, ומה הצעד הבא'], tasks: ['משימות', 'מה עושים עכשיו, ומה אחר כך'], ideas: ['רעיונות', 'מה אפשר להוסיף, מה אתה רוצה ומה אני מציע'], versions: ['גרסאות', 'מה שינינו, מה רצינו ללמוד ומה למדנו'],
   people: ['אישורים ודיווחים', 'מי מחכה לך, וכמה חוזרים'], review: ['בודק Apple', 'האם נכנס, ומה כבר ניסה'], invites: ['עץ הזמנות', 'מי הזמין את מי, ומה עוד פתוח'], leaving: ['עוזבים', 'חשבונות שביקשו מחיקה, ומתי הם נמחקים'],
-  pilot: ['פעילות', 'מה קורה בין החברים, שבוע אחרי שבוע'], sources: ['חיבורים', 'מה מחובר, מה הגיע ומתי'], crashes: ['תקלות', 'קריסות אנונימיות לפי גרסה'], costs: ['עלויות', 'כמה זה עולה בחודש, וכמה לכל משתמש'],
+  pilot: ['פעילות', 'מה קורה בין החברים, שבוע אחרי שבוע'], sources: ['חיבורים', 'מה מחובר, מה הגיע ומתי'], crashes: ['תקלות', 'קריסות אנונימיות לפי גרסה'], costs: ['עלויות', 'כמה זה עולה בחודש, וכמה לכל משתמש'], docs: ['מסמכים', 'קבצים פרטיים. נשמרים בשרת ונפתחים רק לך'],
 };
 /** The side menu has eight areas. Two of them have parts, picked at the top of the page. */
-const AREA = { people: ['people', 'review', 'invites', 'leaving'], system: ['sources', 'crashes', 'costs'] };
+const AREA = { people: ['people', 'review', 'invites', 'leaving'], system: ['sources', 'crashes', 'costs', 'docs'] };
 const areaOf = (v) => Object.keys(AREA).find((a) => AREA[a].includes(v)) ?? v;
 const BY_VERSION = ['overview', 'versions', 'crashes'];
 const STATUS = [['idea', 'רעיון'], ['planned', 'מתוכנן'], ['doing', 'בעבודה'], ['waiting', 'מחכה'], ['done', 'יצא']];
 const AREAS = { garmin: 'Garmin', apple: 'Apple', social: 'חברתי', data: 'נתונים', store: 'חנות', design: 'עיצוב', money: 'כסף' };
 const EVENTS = { opened: 'ימי שימוש', planned_run: 'ריצות שתוכננו', asked_to_join: 'בקשות הצטרפות', joined: 'הצטרפויות', ran_together: 'ריצות ביחד', invited: 'הזמנות', connected_calendar: 'חיבורי יומן', imported_history: 'ייבוא היסטוריה', signed_in: 'כניסות לחשבון' };
-let D = { versions: [], tasks: [], events: [], profiles: [], costs: [], crashes: [], reports: [], garmin: 0, sources: [], invites: [], leaving: [], weeks: [], anon: [], reviewers: [], codeUntil: null, later: [], strava: null }, view = 'overview', pick = 'all', board = 'now', me = null;
+let D = { versions: [], tasks: [], events: [], profiles: [], costs: [], crashes: [], reports: [], garmin: 0, sources: [], invites: [], leaving: [], weeks: [], anon: [], reviewers: [], codeUntil: null, later: [], docs: [], strava: null }, view = 'overview', pick = 'all', board = 'now', me = null;
 
 const today = () => new Date().toLocaleDateString('sv-SE'); // the day here, not in London
 const toast = (t) => { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => (el.hidden = true), 2600); };
@@ -79,8 +79,8 @@ document.addEventListener('visibilitychange', () => {
   if (isOpen && me && Date.now() - hiddenAt > 5 * 60 * 1000) { isOpen = false; locked().then((ok) => { if (ok) enter(); }); }
 });
 /** Nothing stays on the page behind the lock: the numbers and names are removed, and read again after opening. */
-const EMPTY = () => ({ versions: [], tasks: [], events: [], profiles: [], costs: [], crashes: [], reports: [], garmin: 0, sources: [], invites: [], leaving: [], weeks: [], anon: [], reviewers: [], codeUntil: null, later: [], strava: null });
-function wipe() { D = EMPTY(); $('#app').hidden = true; $('#view').innerHTML = ''; $('#track').innerHTML = ''; $('#who').textContent = ''; }
+const EMPTY = () => ({ versions: [], tasks: [], events: [], profiles: [], costs: [], crashes: [], reports: [], garmin: 0, sources: [], invites: [], leaving: [], weeks: [], anon: [], reviewers: [], codeUntil: null, later: [], docs: [], strava: null });
+function wipe() { D = EMPTY(); $('#app').hidden = true; $('#view').innerHTML = ''; $('#track').innerHTML = ''; $('#who').textContent = ''; dropFiles(); }
 function gate(msg) { isOpen = false; me = null; wipe(); $('#gate').hidden = false; $('#gate-msg').textContent = msg; }
 $('#signin').onclick = async () => {
   sessionStorage.setItem('strive.fresh', '1');
@@ -108,9 +108,9 @@ async function load() {
     sb.from('usage_events').select('id', { count: 'exact', head: true }).eq('event', 'connected_garmin').then((r) => r.count ?? 0),
   ]);
   // The owner-only views: each is a function on the server that answers only to the owner.
-  const [sources, invites, leaving, weeks, anon, reviewers, code, later] = await Promise.all([all(sb.rpc('owner_sources')), all(sb.rpc('owner_invites')), all(sb.rpc('owner_leaving')), all(sb.rpc('owner_activity', { weeks: 8 })), all(sb.rpc('owner_anon_weeks', { weeks: 12 })), all(sb.rpc('owner_reviewers')), all(sb.rpc('owner_review_code')), all(sb.from('owner_later').select('who'))]);
+  const [sources, invites, leaving, weeks, anon, reviewers, code, later, docs] = await Promise.all([all(sb.rpc('owner_sources')), all(sb.rpc('owner_invites')), all(sb.rpc('owner_leaving')), all(sb.rpc('owner_activity', { weeks: 8 })), all(sb.rpc('owner_anon_weeks', { weeks: 12 })), all(sb.rpc('owner_reviewers')), all(sb.rpc('owner_review_code')), all(sb.from('owner_later').select('who')), all(sb.from('owner_docs').select('id, sort, title, note, link, size, updated_at').order('sort'))]);
   weeks.sort((a, b) => String(a.week).localeCompare(String(b.week))); // oldest first
-  D = { versions, tasks, events, profiles, costs, crashes, reports, garmin, sources, invites, leaving, weeks, anon, reviewers, codeUntil: code[0]?.open_until ?? null, later: later.map((x) => x.who), strava: D.strava };
+  D = { versions, tasks, events, profiles, costs, crashes, reports, garmin, sources, invites, leaving, weeks, anon, reviewers, codeUntil: code[0]?.open_until ?? null, later: later.map((x) => x.who), docs, strava: D.strava };
   realOnly();
   const wait = pending().length; $('#wait-badge').hidden = !wait; $('#wait-badge').textContent = wait;
   $('#stale').hidden = !failed; $('#stale').textContent = failed ? 'חלק מהנתונים לא נטענו. אפשר ללחוץ על רענון.' : '';
@@ -184,6 +184,42 @@ function show(v) {
 }
 
 const R = {}, W = {};
+// ---------- private documents: read from the server only when this page opens, and dropped when the lock closes ----------
+const files = new Map(); // id -> { at, url }
+function dropFiles() { for (const f of files.values()) URL.revokeObjectURL(f.url); files.clear(); }
+const mb = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
+R.docs = () => (D.docs.length ? `<div class="grid g2">${D.docs.map((d) => {
+  const f = files.get(d.id), ready = f && f.at === d.updated_at, name = `strive-${d.id}-${String(d.updated_at ?? '').slice(0, 10)}.pdf`;
+  return `<div class="panel doc"><h2>${esc(d.title)}</h2><p>${esc(d.note)}</p><p class="mute small">${d.updated_at ? `עודכן ${day(d.updated_at)}, ${mb(d.size)}` : 'עוד לא הועלה קובץ'}</p>
+    <div class="row">${!d.updated_at ? '' : ready ? `<a class="primary" href="${f.url}" target="_blank" rel="noopener">לפתוח</a><a class="quiet" href="${f.url}" download="${esc(name)}">להוריד</a>` : '<span class="mute small" role="status">טוען את הקובץ…</span>'}
+    <label class="quiet pick">${d.updated_at ? 'להחליף קובץ' : 'להעלות קובץ'}<input type="file" accept="application/pdf,.pdf" data-doc="${esc(d.id)}"></label></div>
+    ${/^https:\/\//.test(d.link ?? '') ? `<p class="small"><a href="${esc(d.link)}" target="_blank" rel="noopener noreferrer">לדף האינטרנט</a> <span class="mute">(נפתח רק בחשבון Claude שלך)</span></p>` : ''}</div>`; }).join('')}</div>`
+  : '<p class="calm">המסמכים לא נטענו. אפשר ללחוץ על רענון.</p>');
+W.docs = async () => {
+  document.querySelectorAll('[data-doc]').forEach((el) => (el.onchange = () => putDoc(el.dataset.doc, el.files[0])));
+  const need = D.docs.filter((d) => d.updated_at && files.get(d.id)?.at !== d.updated_at); if (!need.length) return;
+  const who = me; let bad = 0;
+  await Promise.all(need.map(async (d) => {
+    const { data, error } = await sb.from('owner_docs').select('file').eq('id', d.id).single();
+    if (error || !data?.file) { bad++; return; }
+    if (me !== who || $('#app').hidden) return; // locked or signed out meanwhile
+    if (files.has(d.id)) URL.revokeObjectURL(files.get(d.id).url);
+    files.set(d.id, { at: d.updated_at, url: URL.createObjectURL(new Blob([unb64(data.file)], { type: 'application/pdf' })) });
+  }));
+  if (bad) return void toast('קובץ אחד או יותר לא נטען. אפשר ללחוץ על רענון.');
+  if (view === 'docs' && me === who && !$('#app').hidden) show('docs');
+};
+async function putDoc(id, f) {
+  if (!f) return;
+  if (f.size > 5.9e6) return toast('הקובץ גדול מדי. עד 6 MB.');
+  const file = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] ?? ''); r.onerror = no; r.readAsDataURL(f); }).catch(() => '');
+  if (!file.startsWith('JVBERi')) return toast('זה לא קובץ PDF');
+  toast('מעלה…');
+  const { data, error } = await sb.from('owner_docs').update({ file, updated_at: new Date().toISOString() }).eq('id', id).select('id, sort, title, note, link, size, updated_at').single();
+  if (error) return toast('ההעלאה לא הצליחה. הקובץ הקודם נשאר.');
+  D.docs = D.docs.map((d) => (d.id === id ? data : d)); show('docs'); toast('הקובץ נשמר');
+}
+
 // ---------- overview ----------
 /** Everything that waits for the owner, each line leading to where it is done. */
 function waiting() {
