@@ -197,3 +197,14 @@ main { min-width: 0; }
 @media (min-width: 1200px) { .duo { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(300px, 1fr); gap: 26px; align-items: start; } .duo .g3 { grid-template-columns: 1fr; } .duo > * { margin-top: 26px; } }
 @media (max-width: 980px) { .lanes { grid-template-columns: 1fr; } }
 @media (max-width: 760px) { .ideas li { grid-template-columns: 24px 1fr auto; } .ideas li > .pill { display: none; } .acts { min-width: 0; flex-direction: column; } }
+
+/* ideas, the reviewer and cost per user, 23.12.2026 */
+.flat-h { margin: 0; } .away { margin: 10px 0 0; }
+.ideas li { grid-template-columns: 30px 1fr auto; } .ideas li.none { display: block; color: var(--mute); padding: 18px 0; }
+.ideas .from { margin-top: 3px; } .from.me { color: var(--orange); font-weight: 600; }
+.acts { align-items: center; } .acts button { opacity: 1; white-space: nowrap; } .acts .primary { padding: 7px 16px; min-height: 36px; border-radius: 10px; }
+.acts .js-say.on { background: var(--greenbg); border-color: var(--green); color: var(--green); font-weight: 700; }
+.tried { list-style: none; margin: 0; padding: 0; } .tried li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; padding-inline-start: 24px; border-top: 1px solid var(--line); position: relative; color: var(--mute); }
+.tried li::before { content: "○"; position: absolute; inset-inline-start: 0; } .tried li.d { color: var(--ink); } .tried li.d::before { content: "✓"; color: var(--green); font-weight: 700; }
+.later { margin-top: 10px; } .here td { font-weight: 700; }
+@media (max-width: 760px) { .ideas li { grid-template-columns: 24px 1fr; } .ideas .acts { grid-column: 2; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; } .acts button { min-height: 44px; } }

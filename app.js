@@ -8,18 +8,18 @@ const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const USD = 3.2; // rough rate, totals only
 const VIEWS = {
-  overview: ['סקירה', 'מה מחכה לך, ומה קורה עכשיו'], progress: ['סטטוס התקדמות', 'איפה אנחנו, מה חסר, ומה הצעד הבא'], tasks: ['משימות', 'מה עושים עכשיו, ומה אחר כך'], versions: ['גרסאות', 'מה שינינו, מה רצינו ללמוד ומה למדנו'],
-  people: ['אישורים ודיווחים', 'מי מחכה לך, וכמה חוזרים'], invites: ['עץ הזמנות', 'מי הזמין את מי, ומה עוד פתוח'], leaving: ['עוזבים', 'חשבונות שביקשו מחיקה, ומתי הם נמחקים'],
-  pilot: ['פעילות', 'מה קורה בין החברים, שבוע אחרי שבוע'], sources: ['חיבורים', 'מה מחובר, מה הגיע ומתי'], crashes: ['תקלות', 'קריסות אנונימיות לפי גרסה'], costs: ['עלויות', 'כמה זה עולה בחודש'],
+  overview: ['סקירה', 'מה מחכה לך, ומה קורה עכשיו'], progress: ['סטטוס התקדמות', 'איפה אנחנו, מה חסר, ומה הצעד הבא'], tasks: ['משימות', 'מה עושים עכשיו, ומה אחר כך'], ideas: ['רעיונות', 'מה אפשר להוסיף, מה אתה רוצה ומה אני מציע'], versions: ['גרסאות', 'מה שינינו, מה רצינו ללמוד ומה למדנו'],
+  people: ['אישורים ודיווחים', 'מי מחכה לך, וכמה חוזרים'], review: ['בודק Apple', 'האם נכנס, ומה כבר ניסה'], invites: ['עץ הזמנות', 'מי הזמין את מי, ומה עוד פתוח'], leaving: ['עוזבים', 'חשבונות שביקשו מחיקה, ומתי הם נמחקים'],
+  pilot: ['פעילות', 'מה קורה בין החברים, שבוע אחרי שבוע'], sources: ['חיבורים', 'מה מחובר, מה הגיע ומתי'], crashes: ['תקלות', 'קריסות אנונימיות לפי גרסה'], costs: ['עלויות', 'כמה זה עולה בחודש, וכמה לכל משתמש'],
 };
-/** The side menu has seven areas. Two of them have parts, picked at the top of the page. */
-const AREA = { people: ['people', 'invites', 'leaving'], system: ['sources', 'crashes', 'costs'] };
+/** The side menu has eight areas. Two of them have parts, picked at the top of the page. */
+const AREA = { people: ['people', 'review', 'invites', 'leaving'], system: ['sources', 'crashes', 'costs'] };
 const areaOf = (v) => Object.keys(AREA).find((a) => AREA[a].includes(v)) ?? v;
 const BY_VERSION = ['overview', 'versions', 'crashes'];
 const STATUS = [['idea', 'רעיון'], ['planned', 'מתוכנן'], ['doing', 'בעבודה'], ['waiting', 'מחכה'], ['done', 'יצא']];
 const AREAS = { garmin: 'Garmin', apple: 'Apple', social: 'חברתי', data: 'נתונים', store: 'חנות', design: 'עיצוב', money: 'כסף' };
 const EVENTS = { opened: 'ימי שימוש', planned_run: 'ריצות שתוכננו', asked_to_join: 'בקשות הצטרפות', joined: 'הצטרפויות', ran_together: 'ריצות ביחד', invited: 'הזמנות', connected_calendar: 'חיבורי יומן', imported_history: 'ייבוא היסטוריה', signed_in: 'כניסות לחשבון' };
-let D = { versions: [], tasks: [], events: [], profiles: [], costs: [], crashes: [], reports: [], garmin: 0, sources: [], invites: [], leaving: [], weeks: [], anon: [], strava: null }, view = 'overview', pick = 'all', board = 'now', me = null;
+let D = { versions: [], tasks: [], events: [], profiles: [], costs: [], crashes: [], reports: [], garmin: 0, sources: [], invites: [], leaving: [], weeks: [], anon: [], reviewers: [], codeUntil: null, later: [], strava: null }, view = 'overview', pick = 'all', board = 'now', me = null;
 
 const today = () => new Date().toLocaleDateString('sv-SE'); // the day here, not in London
 const toast = (t) => { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => (el.hidden = true), 2600); };
@@ -79,7 +79,7 @@ document.addEventListener('visibilitychange', () => {
   if (isOpen && me && Date.now() - hiddenAt > 5 * 60 * 1000) { isOpen = false; locked().then((ok) => { if (ok) enter(); }); }
 });
 /** Nothing stays on the page behind the lock: the numbers and names are removed, and read again after opening. */
-const EMPTY = () => ({ versions: [], tasks: [], events: [], profiles: [], costs: [], crashes: [], reports: [], garmin: 0, sources: [], invites: [], leaving: [], weeks: [], anon: [], strava: null });
+const EMPTY = () => ({ versions: [], tasks: [], events: [], profiles: [], costs: [], crashes: [], reports: [], garmin: 0, sources: [], invites: [], leaving: [], weeks: [], anon: [], reviewers: [], codeUntil: null, later: [], strava: null });
 function wipe() { D = EMPTY(); $('#app').hidden = true; $('#view').innerHTML = ''; $('#track').innerHTML = ''; $('#who').textContent = ''; }
 function gate(msg) { isOpen = false; me = null; wipe(); $('#gate').hidden = false; $('#gate-msg').textContent = msg; }
 $('#signin').onclick = async () => {
@@ -108,11 +108,11 @@ async function load() {
     sb.from('usage_events').select('id', { count: 'exact', head: true }).eq('event', 'connected_garmin').then((r) => r.count ?? 0),
   ]);
   // The owner-only views: each is a function on the server that answers only to the owner.
-  const [sources, invites, leaving, weeks, anon] = await Promise.all([all(sb.rpc('owner_sources')), all(sb.rpc('owner_invites')), all(sb.rpc('owner_leaving')), all(sb.rpc('owner_activity', { weeks: 8 })), all(sb.rpc('owner_anon_weeks', { weeks: 12 }))]);
+  const [sources, invites, leaving, weeks, anon, reviewers, code, later] = await Promise.all([all(sb.rpc('owner_sources')), all(sb.rpc('owner_invites')), all(sb.rpc('owner_leaving')), all(sb.rpc('owner_activity', { weeks: 8 })), all(sb.rpc('owner_anon_weeks', { weeks: 12 })), all(sb.rpc('owner_reviewers')), all(sb.rpc('owner_review_code')), all(sb.from('owner_later').select('who'))]);
   weeks.sort((a, b) => String(a.week).localeCompare(String(b.week))); // oldest first
-  D = { versions, tasks, events, profiles, costs, crashes, reports, garmin, sources, invites, leaving, weeks, anon, strava: D.strava };
+  D = { versions, tasks, events, profiles, costs, crashes, reports, garmin, sources, invites, leaving, weeks, anon, reviewers, codeUntil: code[0]?.open_until ?? null, later: later.map((x) => x.who), strava: D.strava };
   realOnly();
-  const wait = profiles.filter((p) => p.status === 'pending').length; $('#wait-badge').hidden = !wait; $('#wait-badge').textContent = wait;
+  const wait = pending().length; $('#wait-badge').hidden = !wait; $('#wait-badge').textContent = wait;
   $('#stale').hidden = !failed; $('#stale').textContent = failed ? 'חלק מהנתונים לא נטענו. אפשר ללחוץ על רענון.' : '';
   $('#read-at').textContent = `עודכן ${new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}`;
   if (pick !== 'all' && !versions.some((v) => v.version === pick)) pick = 'all';
@@ -121,6 +121,8 @@ async function load() {
 // ---------- live: only real people are counted ----------
 /** Everyone who signed up, without the owner. The trial accounts were deleted from the server on 22.12.2026. */
 const people = () => D.profiles.filter((p) => !p.is_owner);
+/** Waiting for an answer now, without the ones the owner put aside for later. */
+const pending = () => D.profiles.filter((p) => p.status === 'pending' && !D.later.includes(p.id));
 /** Our own trial builds (versions marked as a test) never enter a number. */
 function realOnly() {
   const tests = new Set(D.versions.filter((v) => v.stage === 'test').map((v) => v.version)), ids = new Set(people().map((p) => p.id)), ok = (v) => !tests.has(v);
@@ -186,11 +188,12 @@ const R = {}, W = {};
 /** Everything that waits for the owner, each line leading to where it is done. */
 function waiting() {
   const out = [], add = (n, text, to) => { if (n) out.push([n, text, to]); };
-  add(D.profiles.filter((x) => x.status === 'pending').length, 'מחכים שתאשר אותם', 'people');
+  add(pending().length, 'מחכים שתאשר אותם', 'people');
   add(D.reports.filter((x) => !x.handled).length, 'דיווחים פתוחים', 'people');
   add(D.sources.filter((x) => x.garmin_since && health(x)[0] === 'p-bad').length, 'חיבורי Garmin שצריכים בדיקה', 'sources');
   add(D.versions.filter((v) => !v.approved).length, 'גרסאות שרשימת השינויים שלהן לא אושרה', 'versions');
   add(D.leaving.length, 'חשבונות שביקשו מחיקה', 'leaving');
+  add(ideas().filter((t) => !t.verdict).length, 'רעיונות שעוד לא אמרת עליהם מה דעתך', 'ideas');
   return out;
 }
 R.overview = () => {
@@ -200,15 +203,16 @@ R.overview = () => {
   return `
   <div class="grid g2">
     <div class="panel"><h2>מחכה לך</h2>${wait.length ? `<ul class="todo">${wait.map(([n, t, to]) => `<li><button data-go="${to}"><b class="num">${n}</b><span>${t}</span><i aria-hidden="true"></i></button></li>`).join('')}</ul>` : '<p class="calm">אין כרגע שום דבר שמחכה לך.</p>'}</div>
-    <div class="panel next"><h2>הצעד הבא</h2>${g.next ? `<p class="big-line">${esc(g.next.t)}</p><p class="mute">${esc(g.next.title)}. ${WHO[g.next.w] ?? ''}</p>${meter(g.done, g.all)}<button class="quiet" data-go="progress">לכל ההתקדמות</button>` : '<p class="mute">עוד לא נכתבו צעדים. אפשר להוסיף בסטטוס התקדמות.</p>'}</div>
+    <div class="panel next"><h2>הצעד הבא</h2>${g.next ? `<p class="big-line">${esc(g.next.t)}</p><p class="mute">${esc(g.next.title)}. ${WHO[g.next.w] ?? ''}</p>${meter(g.done, g.all)}${away(g)}<button class="quiet" data-go="progress">לכל ההתקדמות</button>` : '<p class="mute">עוד לא נכתבו צעדים. אפשר להוסיף בסטטוס התקדמות.</p>'}</div>
   </div>
+  <div class="section panel row spread"><div><h2 class="flat-h">בודק Apple</h2><p class="calm">${reviewLine()}</p></div><button class="quiet" data-go="review">לפרטים</button></div>
   <div class="section"><h2>אנשים ושימוש</h2>${zeroNote()}<div class="grid g6">
     ${kpi('משתמשים מאושרים', fmt(approved))}
     ${kpi('מכשירים פעילים', fmt(s.installs), d(s.installs, has('installs')))}
     ${kpi('הצטרפויות לריצה', fmt(s.joined), d(s.joined, has('joined')))}
     ${kpi('קריסות ל-100 פתיחות', fmt(s.crashRate, 1), d(s.crashRate, q?.crashRate, true))}
     ${kpi('חיבורי Garmin', fmt(D.garmin))}
-    ${kpi('עלות בחודש', `₪${fmt(monthly)}`)}
+    ${kpi('עלות בחודש', `₪${fmt(monthly)}`, `<div class="delta flat">${approved ? `₪${fmt(monthly / approved, 1)} למשתמש` : 'עוד אין משתמשים'}</div>`)}
   </div></div>
   ${v ? `<div class="section panel"><h2>גרסה ${esc(pick)}</h2><div class="grid g2"><div><h3>מה רצינו ללמוד</h3><p>${esc(v.hope || 'לא נכתב')}</p></div><div><h3>מה למדנו</h3><p>${esc(v.learned || 'עוד לא נכתב')}</p></div></div></div>` : ''}
   <details class="section panel fold"><summary>כל הפעולות ${pick === 'all' ? '' : `בגרסה ${esc(pick)}`}</summary>
@@ -229,9 +233,11 @@ function plan() {
   const list = D.tasks.filter((t) => t.stage && t.status !== 'dropped').sort((a, b) => a.stage - b.stage || a.sort - b.sort), open = [];
   const stages = STAGES.map((name, i) => { const mine = list.filter((t) => t.stage === i + 1), all = mine.flatMap(stepsOf); return { name, n: i + 1, tasks: mine, done: all.filter((x) => x.d).length, all: all.length }; });
   for (const t of list) for (const x of stepsOf(t)) if (!x.d) open.push({ ...x, title: t.title, id: t.id, stage: t.stage });
-  return { stages, open, next: open[0], done: stages.reduce((a, x) => a + x.done, 0), all: stages.reduce((a, x) => a + x.all, 0), now: open[0]?.stage ?? 0 };
+  return { stages, open, next: open.find((x) => x.w === 'alon') ?? open[0], away: open.filter((x) => !['alon', 'claude'].includes(x.w)), done: stages.reduce((a, x) => a + x.done, 0), all: stages.reduce((a, x) => a + x.all, 0), now: open[0]?.stage ?? 0 };
 }
 const meter = (a, b) => `<div class="meter-row"><div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="${b}" aria-valuenow="${a}" aria-label="צעדים שהושלמו"><i style="width:${b ? Math.round((a / b) * 100) : 0}%"></i></div><span class="num small mute">${a} מתוך ${b}</span></div>`;
+/** What is out of our hands for now, in one line under the next step. */
+const away = (g) => (g.away.length ? `<p class="mute small away">בינתיים: ${g.away.slice(0, 3).map((x) => `${esc(x.t)} (${WHO[x.w] ?? ''})`).join(', ')}</p>` : '');
 let openStage = 0;
 R.progress = () => {
   const g = plan(), sel = openStage || g.now || 1, st = g.stages[sel - 1];
@@ -240,7 +246,7 @@ R.progress = () => {
   const lane = (name, w) => { const l = mine(w); return `<div class="panel"><h2>${name}</h2>${l.length ? `<ul class="plain">${l.map((x) => `<li>${esc(x.t)}<span class="mute small">${esc(x.title)}</span></li>`).join('')}</ul>` : '<p class="calm">כלום כרגע</p>'}</div>`; };
   return `
   <ol class="road">${g.stages.map((x) => `<li><button class="stage ${x.n === sel ? 'on' : ''} ${x.all && x.done === x.all ? 'ok' : ''} ${x.n === g.now ? 'now' : ''}" data-stage="${x.n}" aria-pressed="${x.n === sel}"><span class="ring" style="--p:${x.all ? (x.done / x.all) * 360 : 0}deg"><b class="num">${x.all && x.done === x.all ? '✓' : x.n}</b></span><span class="stage-name">${x.name}</span><span class="small mute num">${x.all ? `${x.done} מתוך ${x.all}` : 'ריק'}</span></button></li>`).join('')}</ol>
-  ${g.next ? `<div class="panel next section"><h2>הצעד הבא</h2><p class="big-line">${esc(g.next.t)}</p><p class="mute">${esc(g.next.title)}. ${WHO[g.next.w] ?? ''}</p>${meter(g.done, g.all)}</div>` : ''}
+  ${g.next ? `<div class="panel next section"><h2>הצעד הבא</h2><p class="big-line">${esc(g.next.t)}</p><p class="mute">${esc(g.next.title)}. ${WHO[g.next.w] ?? ''}</p>${meter(g.done, g.all)}${away(g)}</div>` : ''}
   <div class="duo"><div class="section"><h2>שלב ${sel}: ${st.name}</h2><div class="grid">
     ${st.tasks.map((t) => { const x = stepsOf(t), n = x.filter((y) => y.d).length; return `<details class="panel fold feat" data-task="${t.id}" ${n < x.length ? 'open' : ''}><summary><span>${esc(t.title)}</span><span class="pill ${n === x.length ? 'p-ok' : n ? 'p-wait' : 'p-mute'}">${n === x.length ? 'גמור' : `${n} מתוך ${x.length}`}</span></summary>
       ${t.note ? `<p class="mute small">${esc(t.note)}</p>` : ''}
@@ -412,24 +418,22 @@ async function upd(table, row, key, val, ok) {
   await load(); show(view); toast(ok);
 }
 
-// ---------- tasks: three calm columns for now, and the ideas as one list by importance ----------
+// ---------- tasks: three calm columns ----------
 const latest = () => sorted().at(-1)?.version ?? null;
 const LANES = [['doing', 'בעבודה עכשיו'], ['waiting', 'מחכה למישהו'], ['planned', 'הבא בתור']];
 const openCards = new Set();
 R.tasks = () => {
-  const last = latest(), ideas = D.tasks.filter((t) => t.status === 'idea').sort((a, b) => a.sort - b.sort), mine = D.tasks.filter((t) => t.status !== 'idea' && (board !== 'now' || t.version === last)), done = mine.filter((t) => t.status === 'done').sort((a, b) => String(b.done_on).localeCompare(String(a.done_on))), dropped = D.tasks.filter((t) => t.status === 'dropped');
+  const last = latest(), mine = D.tasks.filter((t) => t.status !== 'idea' && (board !== 'now' || t.version === last)), done = mine.filter((t) => t.status === 'done').sort((a, b) => String(b.done_on).localeCompare(String(a.done_on))), dropped = D.tasks.filter((t) => t.status === 'dropped');
   const edit = (t) => `<div class="edit"><label>מצב<select class="js-st">${[...STATUS, ['dropped', 'לא עושים']].map(([k, l]) => `<option value="${k}" ${t.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label><label>גרסה<select class="js-ver"><option value="">בלי</option>${sorted().map((v) => `<option ${t.version === v.version ? 'selected' : ''}>${esc(v.version)}</option>`).join('')}</select></label></div>`;
   const card = (t) => { const x = Array.isArray(t.steps) ? t.steps : [], n = x.filter((y) => y.d).length, next = x.find((y) => !y.d);
     return `<details class="card" data-id="${t.id}" draggable="true" ${openCards.has(t.id) ? 'open' : ''}><summary><span class="t">${esc(t.title)}</span>${x.length ? `<span class="num small mute">${n}/${x.length}</span>` : ''}${next && t.status !== 'done' ? `<span class="sub"><b class="${next.w === 'alon' ? 'me' : ''}">${WHO[next.w] ?? ''}</b> ${esc(next.t)}</span>` : ''}</summary>
       ${t.note ? `<p class="mute small">${esc(t.note)}</p>` : ''}${x.length ? `<ul class="mini">${x.map((y) => `<li class="${y.d ? 'd' : ''}">${esc(y.t)}</li>`).join('')}</ul>` : ''}${edit(t)}</details>`; };
   const line = (t) => `<tr data-id="${t.id}"><td>${esc(t.title)}</td><td class="mute small">${esc(AREAS[t.area] ?? '')}</td><td class="mute small">${t.version ? esc(t.version) : ''}</td><td class="n mute small">${t.done_on ? day(t.done_on) : ''}</td></tr>`;
-  const tabs = [['now', `גרסה ${last ?? ''}`], ['all', 'כל המשימות'], ['ideas', `רעיונות (${ideas.length})`]];
-  const add = `<details class="section panel fold"><summary><span>${board === 'ideas' ? 'רעיון חדש' : 'משימה חדשה'}</span></summary><div class="form"><label>מה<input id="nt-t" maxlength="120"></label><label>הערה<input id="nt-n" maxlength="300"></label>
-    <div class="row">${board === 'ideas' ? '' : `<label>מצב<select id="nt-s">${LANES.map(([k, l]) => `<option value="${k}" ${k === 'planned' ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`}<label>תחום<select id="nt-a"><option value="">בלי</option>${Object.entries(AREAS).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label></div>
+  const tabs = [['now', `גרסה ${last ?? ''}`], ['all', 'כל המשימות']];
+  const add = `<details class="section panel fold"><summary><span>משימה חדשה</span></summary><div class="form"><label>מה<input id="nt-t" maxlength="120"></label><label>הערה<input id="nt-n" maxlength="300"></label>
+    <div class="row"><label>מצב<select id="nt-s">${LANES.map(([k, l]) => `<option value="${k}" ${k === 'planned' ? 'selected' : ''}>${l}</option>`).join('')}</select></label><label>תחום<select id="nt-a"><option value="">בלי</option>${Object.entries(AREAS).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label></div>
     <div><button class="primary" id="nt-go">להוסיף</button></div></div></details>`;
   const head = `<div class="seg" role="group" aria-label="מה להציג">${tabs.map(([k, l]) => `<button data-board="${k}" class="${board === k ? 'on' : ''}" aria-pressed="${board === k}">${esc(l)}</button>`).join('')}</div>`;
-  if (board === 'ideas') return `${head}
-    <ol class="ideas">${ideas.map((t, i) => `<li class="${i ? '' : 'first'}" data-id="${t.id}"><span class="rank num">${i + 1}</span><div><b>${esc(t.title)}</b>${i ? '' : ' <span class="pill p-org">קריטי</span>'}${t.note ? `<p class="mute small">${esc(t.note)}</p>` : ''}</div><span class="pill p-mute">${esc(AREAS[t.area] ?? 'כללי')}</span><span class="acts">${i ? '<button class="quiet js-up" aria-label="להעלות בסדר" title="להעלות בסדר">↑</button>' : ''}<button class="quiet js-start">להתחיל</button></span></li>`).join('') || '<li>עוד אין רעיונות</li>'}</ol>${add}`;
   return `${head}
   <div class="lanes">${LANES.map(([k, l]) => { const c = mine.filter((t) => t.status === k).sort((a, b) => (a.stage ?? 9) - (b.stage ?? 9) || a.sort - b.sort); return `<section class="lane" data-col="${k}"><h2><span>${l}</span><span class="mute num">${c.length}</span></h2>${c.map(card).join('') || '<p class="calm">כלום כרגע</p>'}</section>`; }).join('')}</div>
   <details class="section panel fold"><summary><span>גמור (${done.length})</span></summary><div class="wide"><table><tbody>${done.map(line).join('')}</tbody></table></div></details>
@@ -451,24 +455,72 @@ W.tasks = () => {
     col.ondragleave = () => col.classList.remove('drop');
     col.ondrop = (e) => { e.preventDefault(); col.classList.remove('drop'); const id = Number(e.dataTransfer.getData('text/plain')); if (D.tasks.some((t) => t.id === id)) set(id, { status: col.dataset.col, done_on: null }); };
   });
-  document.querySelectorAll('.js-start').forEach((b) => (b.onclick = () => { board = 'now'; set(of(b), { status: 'planned', version: latest() }); }));
-  document.querySelectorAll('.js-up').forEach((b) => (b.onclick = () => { const l = D.tasks.filter((t) => t.status === 'idea').sort((x, y) => x.sort - y.sort), i = l.findIndex((t) => t.id === of(b)); if (i > 0) set(l[i].id, { sort: i > 1 ? (l[i - 1].sort + l[i - 2].sort) / 2 : l[0].sort - 1 }); }));
   $('#nt-go').onclick = async () => {
-    const title = $('#nt-t').value.trim(), idea = board === 'ideas'; if (!title) return toast('צריך לכתוב מה');
-    const end = Math.max(0, ...D.tasks.filter((t) => t.status === 'idea').map((t) => t.sort)) + 1;
-    const { error } = await sb.from('tasks').insert({ title, note: $('#nt-n').value.trim() || null, status: idea ? 'idea' : $('#nt-s').value, area: $('#nt-a').value || null, version: !idea && board === 'now' ? latest() : null, sort: idea ? end : 200 });
+    const title = $('#nt-t').value.trim(); if (!title) return toast('צריך לכתוב מה');
+    const { error } = await sb.from('tasks').insert({ title, note: $('#nt-n').value.trim() || null, status: $('#nt-s').value, area: $('#nt-a').value || null, version: board === 'now' ? latest() : null, sort: 200 });
     if (error) return toast('לא נוסף: ' + error.message); await load(); again(); toast('נוסף');
   };
 };
 
+// ---------- ideas: one list by importance, who raised it, and what the owner thinks ----------
+const ideas = () => D.tasks.filter((t) => t.status === 'idea').sort((a, b) => a.sort - b.sort);
+const ORIGIN = { alon: 'אתה ביקשת', claude: 'הצעה של Claude' };
+const IDEA_TABS = [['new', 'לעבור עליהם', (t) => !t.verdict], ['want', 'רוצה', (t) => t.verdict === 'want'], ['maybe', 'אולי', (t) => t.verdict === 'maybe'], ['all', 'הכול', () => true], ['no', 'לא עושים', null]];
+let ideaTab = '';
+R.ideas = () => {
+  const all = ideas(), no = D.tasks.filter((t) => t.status === 'dropped' && !t.stage), list = (f) => (f ? all.filter(f) : no);
+  if (!ideaTab) ideaTab = all.some((t) => !t.verdict) ? 'new' : 'want';
+  const [, , pickF] = IDEA_TABS.find(([k]) => k === ideaTab), show = list(pickF);
+  const say = (t) => [['want', 'רוצה'], ['maybe', 'אולי'], ['no', 'לא']].map(([k, l]) => `<button class="quiet js-say ${t.verdict === k ? 'on' : ''}" data-say="${k}" aria-pressed="${t.verdict === k}">${l}</button>`).join('');
+  const row = (t) => `<li data-id="${t.id}" class="${t.area === 'store' && t.sort === 1 ? 'first' : ''}"><span class="rank num">${all.indexOf(t) + 1}</span><div><b>${esc(t.title)}</b>${t.sort === 1 ? ' <span class="pill p-org">קריטי</span>' : ''}${t.note ? `<p class="mute small">${esc(t.note)}</p>` : ''}<p class="small from ${t.origin === 'alon' ? 'me' : 'mute'}">${ORIGIN[t.origin] ?? ''}${t.origin && t.area ? ', ' : ''}${esc(AREAS[t.area] ?? '')}</p></div>
+    <span class="acts">${say(t)}${t.verdict === 'want' ? '<button class="primary js-start">להתחיל</button>' : ''}${all.indexOf(t) ? '<button class="quiet js-up" aria-label="להעלות בסדר" title="להעלות בסדר">↑</button>' : ''}</span></li>`;
+  const back = (t) => `<li data-id="${t.id}"><span class="rank"></span><div><b>${esc(t.title)}</b>${t.note ? `<p class="mute small">${esc(t.note)}</p>` : ''}</div><span class="acts"><button class="quiet js-back">להחזיר</button></span></li>`;
+  return `<div class="seg" role="group" aria-label="אילו רעיונות להציג">${IDEA_TABS.map(([k, l, f]) => `<button data-idea="${k}" class="${ideaTab === k ? 'on' : ''}" aria-pressed="${ideaTab === k}">${l} (${list(f).length})</button>`).join('')}</div>
+  <ol class="ideas">${show.map(ideaTab === 'no' ? back : row).join('') || `<li class="none">${ideaTab === 'new' ? 'עברת על הכול.' : 'אין כאן כלום כרגע.'}</li>`}</ol>
+  <p class="mute small">״רוצה״ שומר את הרעיון להמשך. ״להתחיל״ מעביר אותו למשימות, לעמודה ״הבא בתור״. ״לא״ מעביר ל״לא עושים״, ואפשר להחזיר.</p>
+  <details class="section panel fold"><summary><span>רעיון חדש</span></summary><div class="form"><label>מה<input id="ni-t" maxlength="120"></label><label>הערה<input id="ni-n" maxlength="300"></label>
+    <label>תחום<select id="ni-a"><option value="">בלי</option>${Object.entries(AREAS).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label>
+    <div><button class="primary" id="ni-go">להוסיף</button></div></div></details>`;
+};
+W.ideas = () => {
+  const of = (el) => Number(el.closest('[data-id]').dataset.id), put = (id, row, ok) => upd('tasks', row, 'id', id, ok);
+  document.querySelectorAll('[data-idea]').forEach((b) => (b.onclick = () => { ideaTab = b.dataset.idea; show('ideas'); }));
+  document.querySelectorAll('.js-say').forEach((b) => (b.onclick = () => (b.dataset.say === 'no' ? put(of(b), { status: 'dropped', verdict: null }, 'עבר ל״לא עושים״') : put(of(b), { verdict: b.dataset.say }, 'נשמר'))));
+  document.querySelectorAll('.js-back').forEach((b) => (b.onclick = () => put(of(b), { status: 'idea' }, 'חזר לרעיונות')));
+  document.querySelectorAll('.js-start').forEach((b) => (b.onclick = () => put(of(b), { status: 'planned', version: latest() }, 'עבר ל״הבא בתור״ במשימות')));
+  document.querySelectorAll('.js-up').forEach((b) => (b.onclick = () => { // one place up among the ideas shown now
+    const seen = ideas().filter(IDEA_TABS.find(([k]) => k === ideaTab)[2]), all = ideas(), i = seen.findIndex((t) => t.id === of(b)); if (i < 1) return;
+    const j = all.indexOf(seen[i - 1]); put(of(b), { sort: j ? (all[j].sort + all[j - 1].sort) / 2 : all[0].sort - 1 }, 'עלה בסדר'); }));
+  $('#ni-go').onclick = async () => {
+    const title = $('#ni-t').value.trim(); if (!title) return toast('צריך לכתוב מה');
+    const { error } = await sb.from('tasks').insert({ title, note: $('#ni-n').value.trim() || null, status: 'idea', area: $('#ni-a').value || null, origin: 'alon', verdict: 'want', sort: Math.max(0, ...ideas().map((t) => t.sort)) + 1 });
+    if (error) return toast('לא נוסף: ' + error.message); ideaTab = 'want'; await load(); show('ideas'); toast('נוסף');
+  };
+};
+
+// ---------- Apple's reviewer: came in or not, and what was tried ----------
+const at = (d) => (d ? new Date(d).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
+const reviewLine = () => (D.reviewers.length ? `נכנס ${ago(D.reviewers[0].code_at)}. נראה לאחרונה ${ago(D.reviewers[0].last_seen)}.` : 'עוד לא נכנס עם קוד הבודק.');
+const TRIED = [['planned', 'תכנן אימון'], ['joined', 'ביקש להצטרף לאימון'], ['kudos', 'פרגן'], ['comments', 'הגיב'], ['reports', 'דיווח'], ['blocked', 'חסם']];
+R.review = () => {
+  const l = D.reviewers, line = (ok, t, x) => `<li class="${ok ? 'd' : ''}">${t}<span class="mute small">${x}</span></li>`;
+  return `${l.length ? `<div class="grid g2">${l.map((p, i) => `<article class="panel"><div class="row spread"><h2 class="flat-h">${l.length > 1 ? `בודק ${l.length - i}` : 'הבודק'}${p.name ? `: ${esc(p.name)}` : ''}</h2><span class="pill p-ok">נכנס</span></div>
+    <p class="mute small">נראה לאחרונה: ${ago(p.last_seen)}</p><ul class="tried">
+    ${line(true, 'נרשם', at(p.signed_up))}${line(true, 'הכניס את קוד הבודק', at(p.code_at))}
+    ${TRIED.map(([k, t]) => line(Number(p[k]) > 0, t, Number(p[k]) === 1 ? 'פעם אחת' : Number(p[k]) ? `${fmt(Number(p[k]))} פעמים` : 'עוד לא')).join('')}
+    ${line(!!p.leaving, 'ביקש למחוק את החשבון', p.leaving ? 'כן' : 'עוד לא')}</ul></article>`).join('')}</div>` : '<div class="panel empty">הבודק של Apple עוד לא נכנס עם הקוד. ברגע שייכנס, הוא יופיע כאן.</div>'}
+  <p class="mute small section">רואים רק זמנים וכמויות, בלי תוכן ובלי כתובת מייל. הבודק לא נספר במשתמשים ולא רואה אנשים אמיתיים. ${D.codeUntil ? `הקוד פתוח עד ${day(D.codeUntil)}. ` : ''}בודק שנרשם בלי הקוד יופיע ב״מחכים לאישור״ כמו כל אדם אחר.</p>`;
+};
+
 // ---------- people ----------
 R.people = () => {
-  const by = (s) => people().filter((p) => p.status === s), wait = D.profiles.filter((p) => p.status === 'pending'), cb = comeback(), open = D.reports.filter((r) => !r.handled);
+  const by = (s) => people().filter((p) => p.status === s), wait = pending(), later = D.profiles.filter((p) => p.status === 'pending' && D.later.includes(p.id)), cb = comeback(), open = D.reports.filter((r) => !r.handled);
   const versions = Object.keys(cb).sort((a, b) => vkey(a).localeCompare(vkey(b)));
   return `
   <div class="grid g4">${kpi('מאושרים', by('approved').length)}${kpi('מחכים', wait.length)}${kpi('נדחו או נחסמו', by('rejected').length + by('blocked').length)}${kpi('הסכימו לסטטיסטיקה', people().filter((p) => p.usage_ok).length)}</div>
   <div class="section panel"><h2>מחכים לאישור שלך</h2>
-    ${wait.length ? `<div class="wide"><table><tbody>${wait.map((p) => `<tr data-p="${p.id}"><td>${esc(p.name || 'בלי שם')}</td><td class="mute small">נרשם ${day(p.created_at)}</td><td class="n"><button class="primary js-yes">לאשר</button> <button class="quiet js-no">לדחות</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">אין אף אחד שמחכה</div>'}
+    ${wait.length ? `<div class="wide"><table><tbody>${wait.map((p) => `<tr data-p="${p.id}"><td>${esc(p.name || 'בלי שם')}</td><td class="mute small">נרשם ${day(p.created_at)}</td><td class="n"><button class="primary js-yes">לאשר</button> <button class="quiet js-later">לא עכשיו</button> <button class="quiet js-no">לדחות</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">אין אף אחד שמחכה</div>'}
+    ${later.length ? `<details class="fold later"><summary><span>לא עכשיו (${later.length})</span></summary><div class="wide"><table><tbody>${later.map((p) => `<tr data-p="${p.id}"><td>${esc(p.name || 'בלי שם')}</td><td class="mute small">נרשם ${day(p.created_at)}</td><td class="n"><button class="quiet js-yes">לאשר</button> <button class="quiet js-again">להחזיר לרשימה</button></td></tr>`).join('')}</tbody></table></div><p class="mute small">הם עדיין לא בפנים, ולא נספרים בהתראות בניהול.</p></details>` : ''}
     <p class="mute small" style="margin-top:8px">השם מוצג רק כאן, לצורך האישור. בכל שאר המקומות יש רק סיכומים.</p></div>
   <div class="section panel"><h2>כמה חוזרים, לפי הגרסה שבה התחילו</h2>
     ${versions.length ? `<div class="wide"><table><thead><tr><th>גרסה</th><th class="n">מכשירים</th><th class="n">חזרו אחרי יום</th><th class="n">אחרי שבוע</th><th class="n">אחרי חודש</th></tr></thead><tbody>
@@ -480,13 +532,23 @@ R.people = () => {
 W.people = () => {
   document.querySelectorAll('[data-p]').forEach((tr) => {
     tr.querySelector('.js-yes').onclick = () => upd('profiles', { status: 'approved', approved_at: new Date().toISOString() }, 'id', tr.dataset.p, 'אושר');
-    tr.querySelector('.js-no').onclick = () => confirm('לדחות את הבקשה?') && upd('profiles', { status: 'rejected' }, 'id', tr.dataset.p, 'נדחה');
+    const no = tr.querySelector('.js-no'), wait = tr.querySelector('.js-later'), again = tr.querySelector('.js-again');
+    if (wait) wait.onclick = async () => { const { error } = await sb.from('owner_later').insert({ who: tr.dataset.p }); if (error) return toast('לא נשמר: ' + error.message); await load(); show('people'); toast('עבר ל״לא עכשיו״'); };
+    if (again) again.onclick = async () => { const { error } = await sb.from('owner_later').delete().eq('who', tr.dataset.p); if (error) return toast('לא נשמר: ' + error.message); await load(); show('people'); toast('חזר לרשימה'); };
+    if (no) no.onclick = () => confirm('לדחות את הבקשה?') && upd('profiles', { status: 'rejected' }, 'id', tr.dataset.p, 'נדחה');
   });
   document.querySelectorAll('[data-r]').forEach((tr) => (tr.querySelector('.js-done').onclick = () => upd('reports', { handled: true }, 'id', tr.dataset.r, 'סומן כטופל')));
 };
 
 // ---------- costs ----------
 const perMonth = (c) => (Number(c.amount) * (c.currency === 'USD' ? USD : 1)) / (c.period === 'yearly' ? 12 : c.period === 'once' ? Infinity : 1) || 0;
+/** The same monthly cost divided by the number of people. Claude is what it costs to build, so it is also shown without it. */
+const perUser = (paid, planned, sum) => {
+  const now = people().filter((p) => p.status === 'approved').length, run = paid.filter((c) => c.category !== 'ai'), rows = [...new Set([now, 10, 20, 40, 100, 1000])].sort((a, b) => a - b), one = (l, n) => (n ? `₪${fmt(sum(l) / n, 2)}` : '—');
+  return `<div class="section panel"><h2>עלות לכל משתמש, בחודש</h2><div class="wide"><table><thead><tr><th>משתמשים מאושרים</th><th class="n">כל מה שמשולם היום</th><th class="n">בלי Claude</th><th class="n">אחרי המתוכנן</th></tr></thead><tbody>
+  ${rows.map((n) => `<tr class="${n === now ? 'here' : ''}"><td>${fmt(n)}${n === now ? ' <span class="pill p-ok">היום</span>' : ''}</td><td class="n">${one(paid, n)}</td><td class="n">${one(run, n)}</td><td class="n">${one([...paid, ...planned], n)}</td></tr>`).join('')}
+  </tbody></table></div><p class="mute small" style="margin-top:8px">העלות מחולקת במספר המשתמשים, בלעדיך. ״בלי Claude״ הוא מה שעולה להחזיק את האפליקציה באוויר. החישוב מניח שהסכומים לא משתנים, אבל כשיש הרבה משתמשים ייתכן שהשרת יצטרך תוכנית בתשלום.</p></div>`;
+};
 R.costs = () => {
   const paid = D.costs.filter((c) => c.status === 'paid'), planned = D.costs.filter((c) => c.status === 'planned'), sum = (l) => l.reduce((a, c) => a + perMonth(c), 0);
   return `
@@ -495,6 +557,7 @@ R.costs = () => {
   ${D.costs.map((c) => `<tr data-c="${c.id}"><td><b>${esc(c.item)}</b></td><td class="mute">${esc(c.note ?? '')}</td><td class="n">${c.currency === 'USD' ? '$' : '₪'}${fmt(Number(c.amount))} / ${c.period === 'yearly' ? 'שנה' : c.period === 'once' ? 'פעם אחת' : 'חודש'}</td><td class="n">₪${fmt(perMonth(c))}</td>
   <td><select class="js-cs" aria-label="מצב">${[['paid', 'משולם'], ['planned', 'מתוכנן'], ['free', 'חינם']].map(([k, l]) => `<option value="${k}" ${c.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></td></tr>`).join('')}
   </tbody></table></div><p class="mute small" style="margin-top:8px">דולר מחושב לפי ${USD} ש״ח, רק לסיכום.</p></div>
+  ${perUser(paid, planned, sum)}
   <div class="section panel"><h2>עלות חדשה</h2><div class="form"><div class="row">
     <label>מה<input id="nc-i"></label><label>סכום<input id="nc-a" type="number" min="0" step="0.01" style="width:110px"></label>
     <label>מטבע<select id="nc-c"><option>ILS</option><option>USD</option></select></label>
