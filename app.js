@@ -1,5 +1,5 @@
 // Strive management app. Separate from the Strive app: it only reads what Strive and the server collect,
-// and writes only to the management tables (versions, tasks, costs) and to approvals.
+// and writes only to the management tables (versions, tasks, costs), to who is blocked or not counted, and to reports that were handled.
 // Every table answers only to the owner's signed-in account, by the row rules on the server.
 'use strict';
 if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw new Error('not inside another page'); }
@@ -9,7 +9,7 @@ const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const USD = 3.2; // rough rate, totals only
 const VIEWS = {
   overview: ['היום', 'סיכום המספרים, ומה מחכה לך'], progress: ['סטטוס התקדמות', 'איפה אנחנו, מה חסר, ומה הצעד הבא'], tasks: ['משימות', 'מה עושים עכשיו, ומה אחר כך'], ideas: ['רעיונות', 'מה אפשר להוסיף, מה אתה רוצה ומה אני מציע'], versions: ['גרסאות', 'מה שינינו, מה רצינו ללמוד ומה למדנו'],
-  people: ['אנשים', 'מי בפנים, מי מחכה, ומי צריך עזרה'], reports: ['דיווחים', 'מה דווח, על מי, ומה עושים'], review: ['בודק Apple', 'האם נכנס, ומה כבר ניסה'], invites: ['הזמנות ועוזבים', 'מי הזמין את מי, ומי ביקש למחוק חשבון'],
+  people: ['אנשים', 'מי בפנים, ומי צריך עזרה'], reports: ['דיווחים', 'מה דווח, על מי, ומה עושים'], review: ['בודק Apple', 'האם נכנס, ומה כבר ניסה'], invites: ['הזמנות ועוזבים', 'מי הזמין את מי, ומי ביקש למחוק חשבון'],
   glance: ['גרפים', 'הסיכום, המשפך והגרפים שבחרת'],
   usage: ['טבלאות', 'הפעילות בכל שבוע, והשימוש לפי גרסה'], sources: ['חיבורים', 'מה מחובר, מה הגיע ומתי'], crashes: ['תקלות', 'קריסות אנונימיות לפי גרסה'], costs: ['עלויות', 'כמה זה עולה בחודש, וכמה לכל משתמש'], docs: ['מסמכים', 'קבצים פרטיים. נשמרים בשרת ונפתחים רק לך'],
 };
@@ -108,7 +108,7 @@ async function load() {
     all(sb.from('app_versions').select('*')),
     all(sb.from('tasks').select('*').order('sort')),
     pages(() => sb.from('usage_events').select('event, app_version, install_id, day').order('id')),
-    all(sb.from('profiles').select('id, name, status, created_at, approved_at, usage_ok, crash_ok, is_owner')),
+    all(sb.from('profiles').select('id, name, last_name, status, created_at, approved_at, usage_ok, crash_ok, is_owner')),
     all(sb.from('project_costs').select('*').order('id')),
     all(sb.from('crash_reports').select('id, created_at, app_version, os, screen, message').order('created_at', { ascending: false }).limit(500)),
     all(sb.from('reports').select('id, text, handled, created_at, about, reporter').order('created_at', { ascending: false })),
@@ -148,7 +148,7 @@ function realOnly() {
   D.sources = D.sources.filter((x) => ids.has(x.id)); D.garmin = D.sources.filter((x) => x.garmin_since).length;
   if (!ids.size) { D.weeks = []; D.anon = []; D.events = []; D.crashes = []; } // before the first person, whatever arrived is ours
 }
-const zeroNote = () => (people().length ? '' : '<p class="quiet-note">עוד לא נכנסו משתמשים. המספרים יעלו לבד כשמישהו יירשם דרך קישור הזמנה.</p>');
+const zeroNote = () => (people().length ? '' : '<p class="quiet-note">עוד לא נכנסו משתמשים. המספרים יעלו לבד כשמישהו יירשם.</p>');
 
 // ---------- numbers by version ----------
 function stats(v) {
@@ -310,7 +310,7 @@ const CONSENT = 'נספר רק ממי שהסכים לסטטיסטיקה בלי �
  * `split`: one whole and its parts, for a pie. `many`: a few numbers for each week in one chart; `stack` when together they make one whole. `unit`: what is counted, written above the axis.
  * `sum`: weeks may be added up. Different people in different weeks may not, because the same person would be counted twice. */
 const PARTS_OF = {
-  together: { g: 'ריצות ביחד', unit: 'אנשים', l: 'רצו ביחד', how: 'כמה אנשים שונים רצו השבוע עם מישהו מהאפליקציה: או שהייתה ריצה שקבעו ואושר בה שותף, והזמן שלה עבר, או שסימנו אחרי הריצה עם מי רצו וחברים יכולים לראות אותה. מי שכתב ״לא אגיע״ לא נספר. גם רכיבה או שחייה ביחד נספרות.', weeks: (w) => (D.board ? w.map((x) => count(x, 'together')) : null) },
+  together: { g: 'ריצות ביחד', unit: 'אנשים', l: 'רצו ביחד', how: 'כמה אנשים שונים רצו השבוע עם מישהו מהאפליקציה: או שהייתה ריצה שקבעו ואושר בה שותף, והזמן שלה עבר, או שסימנו אחרי הריצה עם מי רצו וחברים יכולים לראות אותה. מי שכתב ״לא אגיע״ לא נספר. גם רכיבה או שחייה ביחד נספרות. ריצות מ-Apple Health לא נספרות, לפי הכללים של Apple.', weeks: (w) => (D.board ? w.map((x) => count(x, 'together')) : null) },
   planned: { g: 'ריצות ביחד', unit: 'ריצות', l: 'ריצות שנפתחו לחברים', how: 'ריצות חדשות שנכנסו השבוע ליומן וחברים יכולים לראות, גם אם הגיעו מיומן Google. ריצה פרטית נשארת בטלפון ולא נספרת.', weeks: fromWeeks('planned'), sum: true },
   asked: { g: 'ריצות ביחד', unit: 'בקשות', l: 'רצו להצטרף', how: 'כמה פעמים ביקשו השבוע להצטרף לריצה של חבר, או אמרו כן להזמנה.', weeks: fromWeeks('asked'), sum: true },
   joined: { g: 'ריצות ביחד', unit: 'הצטרפויות', l: 'הצטרפו לריצה', how: 'בקשות מהשבוע שקיבלו כן, והזמנות מהשבוע שאמרו להן כן.', weeks: fromWeeks('joined'), sum: true },
@@ -328,11 +328,11 @@ const PARTS_OF = {
   steps: { g: 'אנשים', l: 'איפה נתקעים', how: 'כל אדם נספר פעם אחת, לפי השלב הכי רחוק שהגיע אליו אי פעם. מי שהגיע לשלב נספר גם בכל השלבים שלפניו. האחוז: כמה מהשלב הקודם המשיכו. ״קבעו ריצה״: פתחו ריצה, ביקשו להצטרף לריצה של חבר, או אמרו כן להזמנה.', draw: drawSteps, size: 2, still: true },
   in: { g: 'אנשים', l: 'משתמשים', how: 'כל מי שבפנים, בלי החשבון שלך, בלי חשבון הבדיקה של Apple ובלי מי שסימנת ״לא לספור״.', now: () => inside().length, note: () => (pending().length ? `ועוד ${pending().length} מחכים` : 'נכון לעכשיו'), to: 'people' },
   grow: { g: 'אנשים', l: 'משתמשים לאורך זמן', how: 'כמה משתמשים היו בסוף כל שבוע, לפי היום שבו נכנסו. נספר רק מי שנמצא היום: מי שמחק חשבון או נחסם יורד גם מהשבועות הקודמים.', weeks: (w) => { const c = inside().map((p) => monday(p.approved_at ?? p.created_at)); return w.map((x) => c.filter((y) => y <= x).length); }, level: true, look: 'line', unit: 'אנשים', size: 2 },
-  link: { g: 'אנשים', l: 'מאיפה מגיעים האימונים', how: 'כל משתמש נספר פעם אחת. מי שמחובר גם ל-Garmin וגם ל-Strava נספר ב-Garmin. Apple Health: מי שיש לו אימונים בלי חיבור ל-Garmin או ל-Strava. החיבור עצמו נשאר בטלפון, ולכן זה מה שאפשר להבין מהשרת, וגם מי שייבא קובץ או ניתק שעון נספר שם.', split: splitLink, look: 'pie', unit: 'אנשים', size: 1, still: true },
+  link: { g: 'אנשים', l: 'מאיפה מגיעים האימונים', how: 'כל משתמש נספר פעם אחת. מי שמחובר גם ל-Garmin וגם ל-Strava נספר ב-Garmin. Apple Health: כמה טלפונים דיווחו שחיברו, רק ממי שהסכים לסטטיסטיקה. הריצות עצמן מ-Apple Health לא נספרות באף מספר כאן, לפי הכללים של Apple, ולכן ״לא ידוע״ יכול להיות גם מי שמחובר ל-Apple Health ולא הסכים לסטטיסטיקה.', split: splitLink, look: 'pie', unit: 'אנשים', size: 1, still: true },
   fresh: { g: 'אנשים', unit: 'אנשים', l: 'הצטרפו', how: 'אנשים שנכנסו השבוע.', weeks: perWeek(inside, (p) => p.approved_at ?? p.created_at), sum: true },
   friends: { g: 'אנשים', unit: 'חברויות', l: 'חברויות חדשות', how: 'חברויות שאושרו, לפי השבוע שבו נשלחה הבקשה.', weeks: fromWeeks('friendships'), sum: true },
-  invites: { g: 'אנשים', l: 'הזמנות שנוצלו', how: 'כמה הזמנות הביאו אדם לאפליקציה, מתוך כל ההזמנות שנוצרו ולא בוטלו.', now: () => D.invites.filter((i) => i.used_by).length, note: () => `מתוך ${D.invites.filter((i) => !i.revoked).length}`, to: 'invites' },
-  sent: { g: 'אנשים', l: 'מה קורה להזמנות', how: 'כל ההזמנות שנוצרו ולא בוטלו: אלה שהביאו אדם לאפליקציה, ואלה שעוד לא נוצלו.', split: splitSent, look: 'pie', unit: 'הזמנות', size: 1, still: true },
+  invites: { g: 'אנשים', l: 'הזמנות שנוצלו', how: 'כמה הזמנות הביאו אדם לאפליקציה, מתוך כל ההזמנות שנוצרו ולא בוטלו. רק קודים של גרסה 1.0.0: קישור חברות אישי לא נספר כאן.', now: () => D.invites.filter((i) => i.used_by).length, note: () => `מתוך ${D.invites.filter((i) => !i.revoked).length}`, to: 'invites' },
+  sent: { g: 'אנשים', l: 'מה קורה להזמנות', how: 'כל ההזמנות שנוצרו ולא בוטלו: אלה שהביאו אדם לאפליקציה, ואלה שעוד לא נוצלו. רק קודים של גרסה 1.0.0: קישור חברות אישי לא נספר כאן.', split: splitSent, look: 'pie', unit: 'הזמנות', size: 1, still: true },
   curve: { g: 'חזרה', l: 'כמה ממשיכים, שבוע אחרי שבוע', how: `מכל הטלפונים שכבר הגיעו לשבוע הזה, כמה אחוזים פתחו בו את האפליקציה. שבוע 0 הוא הפעם הראשונה, ולכן הוא תמיד 100%. השורה שמתחת לשבועות היא מספר הטלפונים. ${CONSENT}`, draw: drawCurve, size: 3, still: true },
   last: { g: 'חזרה', l: 'מתי פתחו לאחרונה', how: `כל הטלפונים שפתחו את האפליקציה אי פעם, לפי הפעם האחרונה. ${CONSENT}`, split: splitLast, look: 'pie', unit: 'טלפונים', size: 1, still: true },
   mix: { g: 'חזרה', l: 'טלפונים פעילים, חדשים וחוזרים', how: `טלפונים שפתחו את האפליקציה בכל שבוע. חדש: זה השבוע הראשון שלו. חוזר: כבר פתח בשבוע קודם. ${CONSENT}`, many: manyMix, stack: true, look: 'cols', unit: 'טלפונים', size: 2 },
@@ -341,7 +341,7 @@ const PARTS_OF = {
   active: { g: 'חזרה', unit: 'טלפונים', l: 'טלפונים פעילים', how: `כמה טלפונים שונים פתחו את האפליקציה השבוע. ${CONSENT} גם הטלפון שלך נספר אם הסכמת, כי המספר אנונימי.`, weeks: (w) => { const by = new Map(); for (const e of D.events) if (e.install_id) { const k = monday(e.day + 'T12:00'); by.set(k, (by.get(k) ?? new Set()).add(e.install_id)); } return w.map((x) => by.get(x)?.size ?? 0); } },
   kudos: { g: 'קהילה', unit: 'פרגונים', l: 'פרגונים', how: 'פרגונים שנתנו השבוע לריצה של חבר.', weeks: fromWeeks('kudos'), sum: true },
   comments: { g: 'קהילה', unit: 'תגובות', l: 'תגובות', how: 'תגובות שנכתבו השבוע. רק הכמות, לא התוכן.', weeks: fromWeeks('comments'), sum: true },
-  shared: { g: 'קהילה', unit: 'אימונים', l: 'אימונים שחברים רואים', how: 'אימונים שהסתיימו השבוע והאדם בחר להראות לחברים. אימונים מ-Strava לא יכולים להופיע לחברים.', weeks: fromWeeks('shared'), sum: true },
+  shared: { g: 'קהילה', unit: 'אימונים', l: 'אימונים שחברים רואים', how: 'אימונים שהסתיימו השבוע והאדם בחר להראות לחברים. אימונים מ-Strava לא יכולים להופיע לחברים. ריצות מ-Apple Health לא נספרות, לפי הכללים של Apple.', weeks: fromWeeks('shared'), sum: true },
   workouts: { g: 'אימונים', unit: 'אימונים', l: 'אימונים', how: `כל האימונים בשבוע, גם לבד. ${WEEKS_OF}`, weeks: fromAnon((r) => r.workouts), sum: true },
   km: { g: 'אימונים', unit: 'ק״מ', l: 'קילומטרים', how: `סך הקילומטרים בשבוע. ${WEEKS_OF}`, weeks: fromAnon((r) => Math.round(r.km)), sum: true },
   company: { g: 'אימונים', unit: 'אימונים', l: 'אימונים עם חבר', how: `אימונים שהאדם סימן שהיה בהם חבר. ${WEEKS_OF}`, weeks: fromAnon((r) => r.together), sum: true },
@@ -549,7 +549,7 @@ function tips() {
 }
 
 // ---------- the parts that are not a plain number for each week ----------
-const STEPS = [['people', 'בפנים'], ['data', 'יש להם ריצות', 'להביא ריצות לאפליקציה', 'כדאי לשאול אם חיברו שעון או את Apple Health.'], ['friend', 'יש להם חבר', 'להוסיף חבר ראשון', 'כדאי להזכיר להזמין חבר אחד.'], ['planned', 'פתחו ריצה לחברים', 'לפתוח ריצה לחברים', 'כדאי לבקש לפתוח ריצה אחת השבוע.'], ['together', 'רצו ביחד', 'לרוץ ביחד בפעם הראשונה', 'כדאי לבדוק אם בקשות להצטרף נשארות בלי תשובה.']];
+const STEPS = [['people', 'בפנים'], ['data', 'יש להם ריצות מ-Garmin או מקובץ', 'להביא ריצות לאפליקציה', 'כדאי לשאול אם חיברו שעון או את Apple Health.'], ['friend', 'יש להם חבר', 'להוסיף חבר ראשון', 'כדאי להזכיר להזמין חבר אחד.'], ['planned', 'פתחו ריצה לחברים', 'לפתוח ריצה לחברים', 'כדאי לבקש לפתוח ריצה אחת השבוע.'], ['together', 'רצו ביחד', 'לרוץ ביחד בפעם הראשונה', 'כדאי לבדוק אם בקשות להצטרף נשארות בלי תשובה.']];
 const reached = () => (D.board ? { people: D.board.people, ...D.board.steps } : null);
 /** The step before which most people stop. */
 /** The funnel (migration 037): each person once, by the farthest step, so each number is a part of the one before it. Without it: the separate steps of 035. */
@@ -573,9 +573,11 @@ const meterRow = (l, n, all, hot) => `<li class="${hot ? 'hot' : ''}"><span>${l}
 function drawSteps() { const f = way(), g = reached(), s = stuck(); return f ? drawFunnel(f) : g ? `<ul class="funnel big">${STEPS.map(([k, l]) => meterRow(l, g[k], g.people, s?.key === k)).join('')}</ul>` : wait35; }
 const total = (weeks, what) => weeks.reduce((a, w) => a + count(w, what), 0);
 function splitOpen(weeks) { if (!D.board) return null; const all = total(weeks, 'open'), asked = total(weeks, 'open_asked'), yes = total(weeks, 'open_yes'); return [{ l: 'היה שותף', n: yes, c: 1 }, { l: 'ביקשו, בלי שותף בסוף', n: Math.max(0, asked - yes), c: 5 }, { l: 'אף אחד לא ביקש', n: Math.max(0, all - Math.max(asked, yes)), c: 0 }]; }
+/** Garmin and Strava from the links. Apple Health: runs that came from it are never counted (Apple's rule, migration 040), so it is the phones that said they connected it, only from people who agreed to statistics. Someone with runs and no link brought a file, or disconnected the watch. */
 function splitLink() {
-  const l = linked(), all = inside().length, g = l.filter((x) => x.garmin_since).length, s = l.filter((x) => !x.garmin_since && x.strava_since).length, have = D.board ? Math.min(all, D.board.steps.data) : null, a = have === null ? 0 : Math.max(0, have - g - s);
-  return [{ l: 'Garmin', n: g, c: 1 }, { l: 'Apple Health', n: a, c: 5 }, { l: 'Strava', n: s, c: 7 }, { l: have === null ? 'לא ידוע' : 'עוד בלי אימונים', n: all - g - a - s, c: 0 }];
+  const l = linked(), all = inside().length, g = l.filter((x) => x.garmin_since).length, s = l.filter((x) => !x.garmin_since && x.strava_since).length, have = D.board ? Math.min(all, D.board.steps.data) : null, of = (e) => new Set(D.events.filter((x) => x.event === e && x.install_id).map((x) => x.install_id)), watch = of('connected_garmin');
+  const file = have === null ? 0 : Math.max(0, have - g - s), a = Math.min(all - g - s - file, [...of('connected_health')].filter((x) => !watch.has(x)).length);
+  return [{ l: 'Garmin', n: g, c: 1 }, { l: 'Apple Health', n: a, c: 5 }, { l: 'Strava', n: s, c: 7 }, ...(file ? [{ l: 'קובץ, או שעון שנותק', n: file, c: 6 }] : []), { l: 'לא ידוע, או עוד בלי', n: all - g - a - s - file, c: 0 }];
 }
 function splitSent() { const l = D.invites.filter((i) => !i.revoked), n = l.filter((i) => i.used_by).length; return [{ l: 'הביאו אדם', n, c: 1 }, { l: 'עוד לא נוצלו', n: l.length - n, c: 5 }]; }
 function splitCosts() { const l = D.costs.filter((c) => c.status === 'paid').map((c) => ({ l: c.item, n: perMonth(c) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n), few = l.slice(0, 4).map((x, i) => ({ ...x, c: i + 1 })), rest = l.slice(4).reduce((a, x) => a + x.n, 0); return rest ? [...few, { l: 'כל השאר', n: rest, c: 0 }] : few; }
@@ -745,7 +747,7 @@ const anonPanel = () => {
 // ---------- sources: Garmin and Strava health per person ----------
 const health = (x) => {
   if (!x.garmin_since) return ['p-mute', 'לא מחובר'];
-  const codes = String(x.garmin_codes ?? ''), bad = /401|403/.test(codes);
+  const codes = String(x.garmin_codes ?? ''), bad = /401|403|412/.test(codes) && !/\b2\d\d\b/.test(codes);
   if (x.garmin_token_end && new Date(x.garmin_token_end) < new Date() && !x.garmin_push) return ['p-bad', 'החיבור פג'];
   if (bad) return ['p-bad', 'Garmin סירבה להיסטוריה'];
   if (!x.garmin_push) return (Date.now() - new Date(x.garmin_since)) / 36e5 > 24 ? ['p-wait', 'מחובר, שום ריצה לא הגיעה'] : ['p-wait', 'מחכה לריצה ראשונה'];
@@ -774,7 +776,7 @@ R.sources = () => {
       <td>${x.garmin_history ? `${day(x.garmin_history)} <span class="mute small">${esc(x.garmin_codes ?? '')}</span>` : '—'}</td><td class="n">${fmt(Number(x.runs_garmin))}</td>
       ${st ? `<td>${x.strava_since ? `<span class="pill p-ok">מחובר</span> <span class="mute small">${ago(x.strava_push)}</span>` : '<span class="pill p-mute">לא</span>'}</td><td class="n">${fmt(Number(x.runs_strava))}</td>` : ''}<td>${x.last_run ? day(x.last_run) : '—'}</td></tr>`; }).join('')}
     </tbody></table></div>` : '<div class="empty">אין עדיין נתונים</div>'}
-    ${list.length ? '<p class="mute small">״היסטוריה״: מתי ביקשנו מ-Garmin שנתיים אחורה, ומה ענתה בכל צעד (202 = התקבל, 409 = כבר בוקש, 401/403 = אין הרשאה).</p>' : ''}
+    ${list.length ? '<p class="mute small">״היסטוריה״: מתי ביקשנו מ-Garmin שנתיים אחורה, ומה ענתה בכל צעד (202 = התקבל, 409 = כבר בוקש, 401/403/412 = אין הרשאה, 429 = עמוס).</p>' : ''}
   </div>`;
 };
 
@@ -797,6 +799,7 @@ R.invites = () => {
     <div class="panel"><h2>הזמנות פתוחות</h2>${open.length ? `<div class="wide"><table><thead><tr><th>מזמין</th><th>נוצרה</th><th>קוד</th></tr></thead><tbody>${open.map((i) => `<tr><td>${esc(i.inviter_name || '—')}</td><td>${day(i.created_at)}</td><td class="mute small">${esc(String(i.code).slice(0, 2))}••••</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">אין</div>'}
     <p class="mute small">הקוד מוסתר: רק מי שקיבל אותו צריך לראות אותו.</p></div>
   </div>
+  <p class="mute small section">כאן נספרים רק קודי הזמנה חד-פעמיים, של גרסה 1.0.0. מגרסה 1.1.0 שולחים קישור חברות אישי, ובו לא נשמר מי הזמין את מי.</p>
   <h2 class="section">עוזבים</h2>${leavers()}`;
 };
 
@@ -947,21 +950,23 @@ R.review = () => {
     ${line(true, 'נרשם', at(p.signed_up))}${line(true, 'הכניס את קוד הבודק', at(p.code_at))}
     ${TRIED.map(([k, t]) => line(Number(p[k]) > 0, t, Number(p[k]) === 1 ? 'פעם אחת' : Number(p[k]) ? `${fmt(Number(p[k]))} פעמים` : 'עוד לא')).join('')}
     ${line(!!p.leaving, 'ביקש למחוק את החשבון', p.leaving ? 'כן' : 'עוד לא')}</ul></article>`).join('')}</div>` : '<div class="panel empty">הבודק של Apple עוד לא נכנס עם הקוד. ברגע שייכנס, הוא יופיע כאן.</div>'}
-  <p class="mute small section">רואים רק זמנים וכמויות, בלי תוכן ובלי כתובת מייל. הבודק לא נספר במשתמשים ולא רואה אנשים אמיתיים. ${D.codeUntil ? `הקוד פתוח עד ${day(D.codeUntil)}. ` : ''}בודק שנרשם בלי הקוד יופיע ב״מחכים לאישור״ כמו כל אדם אחר.</p>`;
+  <p class="mute small section">רואים רק זמנים וכמויות, בלי תוכן ובלי כתובת מייל. הבודק לא נספר במשתמשים ולא רואה אנשים אמיתיים. ${D.codeUntil ? `הקוד פתוח עד ${day(D.codeUntil)}. ` : ''}בודק שנרשם בלי הקוד נכנס מיד, ומופיע ב״אנשים״ כמו כל אדם אחר. אפשר לסמן אותו שם ״לא לספור״.</p>`;
 };
 
 // ---------- people: who is in, who waits, and who was closed out ----------
-const nameOf = (id) => { const p = D.profiles.find((x) => x.id === id); return p ? p.name || 'בלי שם' : 'חשבון הבדיקה של Apple'; };
+const nameOf = (id) => { const p = D.profiles.find((x) => x.id === id); return p ? full(p) : 'חשבון הבדיקה של Apple'; };
+/** With the family name, so two people with one first name are told apart. Only in the list of people and in reports. */
+const full = (p) => [p.name, p.last_name].filter(Boolean).join(' ') || 'בלי שם';
 const STATE = { approved: ['p-ok', 'בפנים'], pending: ['p-wait', 'מחכה'], blocked: ['p-bad', 'חסום'], rejected: ['p-bad', 'נדחה'] };
 R.people = () => {
   const all = [...people()].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))), by = (...s) => all.filter((p) => s.includes(p.status)), wait = pending(), inside = by('approved'), out = by('rejected', 'blocked'), later = D.profiles.filter((p) => D.later.includes(p.id)), src = new Map(D.sources.map((x) => [x.id, x]));
   const row = (p) => { const x = src.get(p.id), [c, l] = x ? health(x) : ['p-mute', 'לא מחובר'], n = D.reports.filter((y) => y.about === p.id).length;
-    return `<tr data-p="${p.id}"><td><b>${esc(p.name || 'בלי שם')}</b>${n ? ` <span class="pill p-org">${n === 1 ? 'דיווח אחד' : `${n} דיווחים`}</span>` : ''}</td><td class="mute">${day(p.created_at)}</td><td><span class="pill ${c}">${l}</span></td><td class="mute">${x?.last_run ? day(x.last_run) : 'עוד לא'}</td><td class="n"><button class="quiet js-block">לחסום</button></td></tr>`; };
+    return `<tr data-p="${p.id}"><td><b>${esc(full(p))}</b>${n ? ` <span class="pill p-org">${n === 1 ? 'דיווח אחד' : `${n} דיווחים`}</span>` : ''}</td><td class="mute">${day(p.created_at)}</td><td><span class="pill ${c}">${l}</span></td><td class="mute">${x?.last_run ? day(x.last_run) : 'עוד לא'}</td><td class="n"><button class="quiet js-later">לא לספור</button> <button class="quiet js-block">לחסום</button></td></tr>`; };
   return `
-  ${wait.length ? `<div class="panel"><h2 class="due">מחכים לאישור שלך</h2><div class="wide"><table><tbody>${wait.map((p) => `<tr data-p="${p.id}"><td><b>${esc(p.name || 'בלי שם')}</b></td><td class="mute">נרשם ${ago(p.created_at)}</td><td class="n"><button class="primary js-yes">לאשר</button> <button class="quiet js-later">לא לספור</button> <button class="quiet js-no">לדחות</button></td></tr>`).join('')}</tbody></table></div><p class="mute small">״לא לספור״ מתאים לחשבון ניסיון שלך: הוא יורד מהרשימה ומכל המספרים, ואפשר להחזיר.</p></div>` : ''}
-  <div class="${wait.length ? 'section ' : ''}panel"><h2>בפנים (${inside.length})</h2>${inside.length ? `<div class="wide"><table><thead><tr><th>שם</th><th>הצטרף</th><th>Garmin</th><th>ריצה אחרונה שהגיעה</th><th></th></tr></thead><tbody>${inside.map(row).join('')}</tbody></table></div>` : '<div class="empty">עוד אין משתמשים. כאן תופיע שורה לכל אדם.</div>'}</div>
-  ${out.length ? `<div class="section panel"><h2>חסומים ונדחים (${out.length})</h2><div class="wide"><table><tbody>${out.map((p) => `<tr data-p="${p.id}"><td><b>${esc(p.name || 'בלי שם')}</b></td><td><span class="pill p-bad">${STATE[p.status][1]}</span></td><td class="n"><button class="quiet js-yes">להחזיר</button></td></tr>`).join('')}</tbody></table></div></div>` : ''}
-  ${later.length ? `<details class="section panel fold"><summary><span>לא נספרים (${later.length})</span></summary><div class="wide"><table><tbody>${later.map((p) => `<tr data-p="${p.id}"><td>${esc(p.name || 'בלי שם')}</td><td class="mute">נרשם ${day(p.created_at)}</td><td><span class="pill ${STATE[p.status][0]}">${STATE[p.status][1]}</span></td><td class="n"><button class="quiet js-again">להחזיר לספירה</button></td></tr>`).join('')}</tbody></table></div></details>` : ''}`;
+  ${wait.length ? `<div class="panel"><h2 class="due">מחכים לאישור שלך</h2><div class="wide"><table><tbody>${wait.map((p) => `<tr data-p="${p.id}"><td><b>${esc(full(p))}</b></td><td class="mute">נרשם ${ago(p.created_at)}</td><td class="n"><button class="primary js-yes">לאשר</button> <button class="quiet js-later">לא לספור</button> <button class="quiet js-no">לדחות</button></td></tr>`).join('')}</tbody></table></div></div>` : ''}
+  <div class="${wait.length ? 'section ' : ''}panel"><h2>בפנים (${inside.length})</h2>${inside.length ? `<div class="wide"><table><thead><tr><th>שם</th><th>הצטרף</th><th>Garmin</th><th>ריצה אחרונה שהגיעה</th><th></th></tr></thead><tbody>${inside.map(row).join('')}</tbody></table></div><p class="mute small">מי שנרשם נכנס מיד. ״לא לספור״ מתאים לחשבון ניסיון שלך: הוא נשאר באפליקציה, יורד מהרשימה ומכל המספרים, ואפשר להחזיר.</p>` : '<div class="empty">עוד אין משתמשים. מי שנרשם נכנס מיד, וכאן תופיע שורה לכל אדם.</div>'}</div>
+  ${out.length ? `<div class="section panel"><h2>חסומים ונדחים (${out.length})</h2><div class="wide"><table><tbody>${out.map((p) => `<tr data-p="${p.id}"><td><b>${esc(full(p))}</b></td><td><span class="pill p-bad">${STATE[p.status][1]}</span></td><td class="n"><button class="quiet js-yes">להחזיר</button></td></tr>`).join('')}</tbody></table></div></div>` : ''}
+  ${later.length ? `<details class="section panel fold"><summary><span>לא נספרים (${later.length})</span></summary><div class="wide"><table><tbody>${later.map((p) => `<tr data-p="${p.id}"><td>${esc(full(p))}</td><td class="mute">נרשם ${day(p.created_at)}</td><td><span class="pill ${STATE[p.status][0]}">${STATE[p.status][1]}</span></td><td class="n"><button class="quiet js-again">להחזיר לספירה</button></td></tr>`).join('')}</tbody></table></div></details>` : ''}`;
 };
 /** Closing someone out: they cannot use the app, and friends stop seeing them. Asked first, and can be undone. */
 const askBlock = (id) => confirm(`לחסום את ${nameOf(id)}?\n\nהחשבון ייסגר באפליקציה, והחברים לא יראו אותו. אפשר לבטל את החסימה אחר כך.`);
@@ -985,7 +990,7 @@ R.reports = () => {
   return `<h2>דיווחים על אנשים (${about.length})</h2><div class="grid">${about.map(card).join('') || '<div class="panel empty">אין דיווחים פתוחים</div>'}</div>
   <div class="section"><h2>משוב (${words.length})</h2><div class="grid">${words.map((x) => `<article class="panel rep" data-r="${x.id}"><p class="said">${esc(x.text)}</p><div class="row spread"><span class="mute">${esc(who(x.reporter))}, ${ago(x.created_at)}</span><button class="soft js-done">טופל</button></div></article>`).join('') || '<div class="panel empty">אין משוב חדש</div>'}</div></div>
   ${done.length ? `<details class="section panel fold"><summary><span>טופלו (${done.length})</span></summary><div class="wide"><table><tbody>${done.map((x) => `<tr data-r="${x.id}"><td>${x.about ? `על ${esc(nameOf(x.about))}` : 'משוב'}</td><td>${esc(cut(x.text, 120))}</td><td class="mute">${day(x.created_at)}</td><td class="n"><button class="quiet js-open">לפתוח שוב</button></td></tr>`).join('')}</tbody></table></div></details>` : ''}
-  <p class="mute small section">Apple דורשת לענות על דיווחים בזמן. כדאי לטפל בכל דיווח ביום שבו הגיע.</p>`;
+  <p class="mute small section">התחייבנו בתנאי השימוש לבדוק כל דיווח תוך יממה, וגם Apple מצפה לזה. כשמגיע דיווח על אדם, האייפון שבו נכנסת לאפליקציה למשתמשים מצלצל.</p>`;
 };
 W.reports = () => document.querySelectorAll('[data-r]').forEach((el) => {
   const id = el.dataset.r, on = (c, f) => { const b = el.querySelector(c); if (b) b.onclick = f; }, x = D.reports.find((y) => y.id === id);
