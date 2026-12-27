@@ -191,7 +191,7 @@ const fmt = (x, digits = 0) => (Number.isFinite(x) ? x.toLocaleString('he-IL', {
 // ---------- the version track ----------
 function track() {
   const nodes = [`<button class="node all ${pick === 'all' ? 'on' : ''}" data-v="all"><span class="dot"></span><span class="v">הכול</span><span class="d">כל הגרסאות</span></button>`]
-    .concat(sorted().map((v) => `<button class="node ${v.stage === 'store' ? 'store' : ''} ${pick === v.version ? 'on' : ''}" data-v="${esc(v.version)}" aria-pressed="${pick === v.version}"><span class="dot"></span><span class="v">${esc(v.version)}</span><span class="d">${v.stage === 'store' && !v.released ? 'בדרך לחנות' : `${v.stage === 'store' ? 'חנות' : 'בדיקה'}, ${day(v.released)}`}</span></button>`));
+    .concat(sorted().map((v) => `<button class="node ${v.stage === 'store' ? 'store' : ''} ${pick === v.version ? 'on' : ''}" data-v="${esc(v.version)}" aria-pressed="${pick === v.version}"><span class="dot"></span><span class="v">${esc(v.version)}</span><span class="d">${v.stage === 'store' && !v.released ? 'בדרך לחנות' : `${v.stage === 'store' ? 'חנות' : 'בדיקה'}${v.released ? `, ${day(v.released)}` : ''}`}</span></button>`));
   $('#track').innerHTML = nodes.join('');
   $('#track').querySelectorAll('.node').forEach((b) => (b.onclick = () => { pick = b.dataset.v; show(view); }));
 }

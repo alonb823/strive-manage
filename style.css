@@ -45,7 +45,7 @@ p { margin: 0 0 8px; }
 .nav.on { color: var(--sideink); background: rgba(255,255,255,.12); }
 .badge { background: var(--orange); color: #fff; border-radius: 12px; font-size: 13px; padding: 1px 8px; font-weight: 800; }
 .side-foot { margin-top: auto; display: flex; flex-direction: column; gap: 2px; padding: 0 12px; }
-.side-foot .mute { color: var(--sidemute); }
+.side-foot .mute { color: var(--sidemute); } .side-foot #who { overflow-wrap: anywhere; }
 
 main { padding: 26px 32px 60px; max-width: 1180px; width: 100%; }
 .top { margin-bottom: 14px; }
