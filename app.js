@@ -8,20 +8,21 @@ const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const USD = 3.2; // rough rate, totals only
 const VIEWS = {
-  overview: ['היום', 'מה מחכה לך, ומה קורה עכשיו'], progress: ['סטטוס התקדמות', 'איפה אנחנו, מה חסר, ומה הצעד הבא'], tasks: ['משימות', 'מה עושים עכשיו, ומה אחר כך'], ideas: ['רעיונות', 'מה אפשר להוסיף, מה אתה רוצה ומה אני מציע'], versions: ['גרסאות', 'מה שינינו, מה רצינו ללמוד ומה למדנו'],
-  people: ['אנשים', 'מי בפנים, מי מחכה, ומי צריך עזרה'], reports: ['דיווחים', 'מה דווח, על מי, ומה עושים'], review: ['בודק Apple', 'האם נכנס, ומה כבר ניסה'], invites: ['עץ הזמנות', 'מי הזמין את מי, ומה עוד פתוח'], leaving: ['עוזבים', 'חשבונות שביקשו מחיקה, ומתי הם נמחקים'],
-  glance: ['תמונת מצב', 'האם יותר אנשים רצים ביחד'], path: ['הדרך לריצה ביחד', 'איפה נעצרים, ומתי רצים'], back: ['מי חוזר', 'האם אנשים נשארים אחרי הפעם הראשונה'],
-  pilot: ['פעילות', 'מה קורה בין החברים, שבוע אחרי שבוע'], usage: ['שימוש לפי גרסה', 'מה עושים באפליקציה, וכמה חוזרים'], sources: ['חיבורים', 'מה מחובר, מה הגיע ומתי'], crashes: ['תקלות', 'קריסות אנונימיות לפי גרסה'], costs: ['עלויות', 'כמה זה עולה בחודש, וכמה לכל משתמש'], docs: ['מסמכים', 'קבצים פרטיים. נשמרים בשרת ונפתחים רק לך'],
+  overview: ['היום', 'סיכום המספרים, ומה מחכה לך'], progress: ['סטטוס התקדמות', 'איפה אנחנו, מה חסר, ומה הצעד הבא'], tasks: ['משימות', 'מה עושים עכשיו, ומה אחר כך'], ideas: ['רעיונות', 'מה אפשר להוסיף, מה אתה רוצה ומה אני מציע'], versions: ['גרסאות', 'מה שינינו, מה רצינו ללמוד ומה למדנו'],
+  people: ['אנשים', 'מי בפנים, מי מחכה, ומי צריך עזרה'], reports: ['דיווחים', 'מה דווח, על מי, ומה עושים'], review: ['בודק Apple', 'האם נכנס, ומה כבר ניסה'], invites: ['הזמנות ועוזבים', 'מי הזמין את מי, ומי ביקש למחוק חשבון'],
+  glance: ['גרפים', 'הסיכום, המשפך והגרפים שבחרת'],
+  usage: ['טבלאות', 'הפעילות בכל שבוע, והשימוש לפי גרסה'], sources: ['חיבורים', 'מה מחובר, מה הגיע ומתי'], crashes: ['תקלות', 'קריסות אנונימיות לפי גרסה'], costs: ['עלויות', 'כמה זה עולה בחודש, וכמה לכל משתמש'], docs: ['מסמכים', 'קבצים פרטיים. נשמרים בשרת ונפתחים רק לך'],
 };
-/** The side menu has five areas. Four of them have parts, picked at the top of the page. */
-const AREA = { people: ['people', 'reports', 'review', 'invites', 'leaving'], numbers: ['glance', 'path', 'back', 'pilot', 'usage'], work: ['progress', 'tasks', 'ideas', 'versions'], system: ['sources', 'crashes', 'costs', 'docs'] };
+/** The side menu has six areas. Five of them have parts, picked at the top of the page. The last one holds what is needed only now and then. */
+const AREA = { people: ['people', 'reports', 'invites'], numbers: ['glance', 'usage'], work: ['progress', 'tasks'], system: ['sources', 'crashes', 'costs'], more: ['review', 'ideas', 'versions', 'docs'] };
+const AREA_NAME = { people: 'אנשים', numbers: 'מספרים', work: 'עבודה', system: 'מערכת', more: 'עוד' };
 const areaOf = (v) => Object.keys(AREA).find((a) => AREA[a].includes(v)) ?? v;
 const BY_VERSION = ['usage', 'versions', 'crashes'];
 const STATUS = [['idea', 'רעיון'], ['planned', 'מתוכנן'], ['doing', 'בעבודה'], ['waiting', 'מחכה'], ['done', 'יצא']];
 const AREAS = { garmin: 'Garmin', apple: 'Apple', social: 'חברתי', data: 'נתונים', store: 'חנות', design: 'עיצוב', money: 'כסף' };
 const EVENTS = { opened: 'ימי שימוש', planned_run: 'ריצות שתוכננו', asked_to_join: 'בקשות הצטרפות', joined: 'הצטרפויות', connected_calendar: 'חיבורי יומן', imported_history: 'ייבוא היסטוריה', signed_in: 'כניסות לחשבון' };
 /** Sent only from version 1.1.0. A row appears when the first one arrives, so a zero is never shown for something the app does not report. */
-const EVENTS_NEXT = { ran_together: 'ימים שרצו עם מישהו', invited: 'פתחו WhatsApp כדי להזמין', link_asked: 'בקשות חברות מקישור', connected_health: 'חיבורי Apple Health' };
+const EVENTS_NEXT = { ran_together: 'ימים שרצו עם מישהו', invited: 'פתחו WhatsApp כדי להזמין', link_asked: 'בקשות חברות מקישור', connected_health: 'חיבורי Apple Health', joined_from_home: 'הצטרפו מההמלצה במסך הבית' };
 /** Version 1.0.0 counted these again each time the app was opened, so its numbers are too high and are never compared with another version. */
 const TOO_HIGH = ['planned_run', 'asked_to_join', 'joined', 'connected_calendar', 'invited'], mixed = (k, p) => TOO_HIGH.includes(k) && [pick, p].includes('1.0.0');
 let D = { versions: [], tasks: [], events: [], profiles: [], costs: [], crashes: [], reports: [], garmin: 0, sources: [], invites: [], leaving: [], weeks: [], anon: [], reviewers: [], codeUntil: null, later: [], docs: [], strava: null, board: null }, view = 'overview', pick = 'all', board = 'now', me = null;
@@ -115,7 +116,7 @@ async function load() {
   ]);
   // The owner-only views: each is a function on the server that answers only to the owner.
   const [sources, invites, leaving, weeks, anon, reviewers, code, later, docs] = await Promise.all([all(sb.rpc('owner_sources')), all(sb.rpc('owner_invites')), all(sb.rpc('owner_leaving')), all(sb.rpc('owner_activity', { weeks: 26 })), all(sb.rpc('owner_anon_weeks', { weeks: 26 })), all(sb.rpc('owner_reviewers')), all(sb.rpc('owner_review_code')), all(sb.from('owner_later').select('who')), all(sb.from('owner_docs').select('id, sort, title, note, link, size, updated_at').order('sort'))]);
-  // Migration 035. Until it is on the server the pages say so and show the rest.
+  // Migrations 035 and 037. If they do not answer, the pages say so and show the rest.
   const [{ data: bd }, cf] = await Promise.all([sb.rpc('owner_board', { weeks: 26 }), sb.from('owner_settings').select('value').eq('key', 'boards')]);
   const table = Array.isArray(bd?.counts) ? bd : null; shared = !cf.error;
   if (!editing && cf.data?.[0]) { conf = readConf(cf.data[0].value); store.set(CONF, JSON.stringify(conf)); }
@@ -186,7 +187,7 @@ const fmt = (x, digits = 0) => (Number.isFinite(x) ? x.toLocaleString('he-IL', {
 // ---------- the version track ----------
 function track() {
   const nodes = [`<button class="node all ${pick === 'all' ? 'on' : ''}" data-v="all"><span class="dot"></span><span class="v">הכול</span><span class="d">כל הגרסאות</span></button>`]
-    .concat(sorted().map((v) => `<button class="node ${v.stage === 'store' ? 'store' : ''} ${pick === v.version ? 'on' : ''}" data-v="${esc(v.version)}" aria-pressed="${pick === v.version}"><span class="dot"></span><span class="v">${esc(v.version)}</span><span class="d">${v.stage === 'store' && !v.released ? 'בדרך לחנות' : `${v.stage === 'store' ? 'חנות' : 'בדיקה'} · ${day(v.released)}`}</span></button>`));
+    .concat(sorted().map((v) => `<button class="node ${v.stage === 'store' ? 'store' : ''} ${pick === v.version ? 'on' : ''}" data-v="${esc(v.version)}" aria-pressed="${pick === v.version}"><span class="dot"></span><span class="v">${esc(v.version)}</span><span class="d">${v.stage === 'store' && !v.released ? 'בדרך לחנות' : `${v.stage === 'store' ? 'חנות' : 'בדיקה'}, ${day(v.released)}`}</span></button>`));
   $('#track').innerHTML = nodes.join('');
   $('#track').querySelectorAll('.node').forEach((b) => (b.onclick = () => { pick = b.dataset.v; show(view); }));
 }
@@ -195,10 +196,11 @@ function show(v) {
   const to = VIEWS[v] ? v : 'overview'; if (to !== view) { if (editing) { conf = readConf(JSON.parse(editing)); editing = null; toast('השינויים בדשבורד לא נשמרו'); } week = null; more = null; how = false; }
   view = to; const area = areaOf(view), parts = AREA[area] ?? [];
   document.querySelectorAll('.nav').forEach((b) => { const on = b.dataset.area === area; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
-  $('#title').textContent = VIEWS[view][0]; $('#sub').textContent = VIEWS[view][1] + (pick === 'all' || !BY_VERSION.includes(view) ? '' : `, גרסה ${pick}`);
-  $('#parts').hidden = !parts.length; $('#parts').innerHTML = parts.map((p) => `<button class="part ${p === view ? 'on' : ''}" data-part="${p}" aria-pressed="${p === view}">${VIEWS[p][0]}${({ leaving: D.leaving.length, reports: openReports().length, people: pending().length })[p] ? ` (${({ leaving: D.leaving.length, reports: openReports().length, people: pending().length })[p]})` : ''}</button>`).join('');
+  $('#title').textContent = AREA_NAME[area] ?? VIEWS[view][0]; $('#sub').textContent = pick === 'all' || !BY_VERSION.includes(view) ? '' : `גרסה ${pick}`;
+  const tag = { invites: D.leaving.length, reports: openReports().length, people: pending().length, ideas: ideas().filter((x) => !x.verdict).length, versions: unread().length };
+  $('#parts').hidden = !parts.length; $('#parts').innerHTML = parts.map((p) => `<button class="part ${p === view ? 'on' : ''}" data-part="${p}" title="${VIEWS[p][1]}" aria-pressed="${p === view}">${VIEWS[p][0]}${tag[p] ? ` (${tag[p]})` : ''}</button>`).join('');
   document.querySelectorAll('.part').forEach((b) => (b.onclick = () => show(b.dataset.part)));
-  $('#track-box').hidden = !BY_VERSION.includes(view); track(); $('#view').innerHTML = R[view](); (W[view] ?? (() => {}))();
+  $('#track-box').hidden = !BY_VERSION.includes(view) || (view !== 'versions' && !D.events.length && !D.crashes.length); track(); $('#view').innerHTML = R[view](); [...document.querySelectorAll('#view .primary')].slice(1).forEach((b) => b.classList.replace('primary', 'soft')); (W[view] ?? (() => {}))(); // one strong key on a page
 }
 
 const R = {}, W = {};
@@ -245,30 +247,48 @@ function waiting() {
   for (const x of openReports()) add(x.about ? `דיווח על ${nameOf(x.about)}` : 'משוב חדש', `״${cut(x.text)}״, ${ago(x.created_at)}`, 'לפתוח', 'reports', true);
   for (const p of pending()) add(`${p.name || 'בלי שם'} מחכה לאישור`, `נרשם ${ago(p.created_at)}`, 'לפתוח', 'people', true);
   for (const x of D.sources.filter((y) => y.garmin_since && fix(y))) add(`Garmin של ${x.name || 'בלי שם'}: ${health(x)[1]}`, `מחובר מ-${day(x.garmin_since)}`, 'מה לעשות', 'sources');
-  if (D.crashes.some((c) => fresh(c.created_at))) add('היו קריסות השבוע', `${D.crashes.filter((c) => fresh(c.created_at)).length} דוחות`, 'לפתוח', 'crashes');
-  if (D.leaving.length) add('חשבונות שביקשו מחיקה', `${D.leaving.length}. נמחקים לבד אחרי 30 יום`, 'לראות', 'leaving');
-  const v = D.versions.filter((x) => !x.approved && x.changes?.length), i = ideas().filter((x) => !x.verdict);
-  if (v.length) add('רשימות שינויים שעוד לא אישרת', `גרסאות ${v.map((x) => x.version).join(', ')}`, 'לעבור', 'versions');
-  if (i.length) add('רעיונות שמחכים לדעה שלך', `${i.length}`, 'לעבור', 'ideas');
+  if (D.crashes.some((c) => fresh(c.created_at))) add('היו קריסות השבוע', say(D.crashes.filter((c) => fresh(c.created_at)).length, 'דוח אחד', 'דוחות'), 'לפתוח', 'crashes');
+  if (D.leaving.length) add('חשבונות שביקשו מחיקה', `${D.leaving.length}. נמחקים לבד אחרי 30 יום`, 'לראות', 'invites');
   return out;
 }
+/** Lists of changes the owner has not approved yet. Counted beside the page's name, not on the opening page. */
+const unread = () => D.versions.filter((x) => !x.approved && x.changes?.length);
 const cut = (s, n = 70) => { const x = String(s ?? '').replace(/[.\s]+$/, ''); return x.length > n ? x.slice(0, n) + '…' : x; };
 const fresh = (d) => Date.now() - new Date(d) < 7 * 864e5;
-/** The first number of the whole app. The same week and the same count as on the dashboards. */
-const hero = () => { const v = D.board ? series('together', lastWeeks(2)) : null; return `<div class="hero"><p>רצו ביחד השבוע, עד עכשיו</p>${v ? `<b class="num">${fmt(v[1])} <span>מתוך ${fmt(D.board.people)}</span></b><p>${D.board.people ? `בשבוע שעבר: ${fmt(v[0])}` : 'עוד לא נכנסו משתמשים'}</p>` : '<b class="num">—</b><p>המספר יופיע אחרי עדכון קטן בשרת (035)</p>'}</div>`; };
-const funnel = () => { const g = reached(); return g ? `<ul class="funnel">${STEPS.map(([k, l]) => meterRow(l, g[k], g.people)).join('')}</ul>` : wait35; };
+/** One or many, the way it is said in Hebrew. */
+const say = (n, one, many) => (n === 1 ? one : `${fmt(n)} ${many}`);
+/** The numbers in words: one line for each subject, only what can be read from them, and never a guess at the reason. Runs are told for the last whole week, because the week that has not ended is always lower. */
+function summary() {
+  const out = [], add = (l, text, to) => out.push({ l, text, to }), n = inside().length, wait = pending().length, two = lastWeeks(3);
+  const news = inside().filter((p) => fresh(p.approved_at ?? p.created_at)).length, waits = wait ? ` ${say(wait, 'אדם אחד מחכה', 'מחכים')} לאישור שלך.` : '';
+  add('אנשים', n ? `${say(n, 'משתמש אחד', 'משתמשים')} בפנים${news ? `, ${news === n ? (n === 1 ? 'והוא נכנס' : 'וכולם נכנסו') : say(news, 'אחד מהם נכנס', 'מהם נכנסו')} ב-7 הימים האחרונים` : ', ואף אחד חדש ב-7 הימים האחרונים'}.${waits}` : waits.trim() || 'אף אחד עוד לא נרשם.', 'people');
+  if (n) {
+    const [, open, now] = series('planned', two), [, joined] = series('joined', two);
+    add('ריצות', `${open ? `בשבוע שעבר ${open === 1 ? 'נפתחה ריצה אחת' : `נפתחו ${fmt(open)} ריצות`} לחברים, ${joined ? `והיו בו ${say(joined, 'הצטרפות אחת', 'הצטרפויות')}` : 'ואף אחד לא הצטרף'}.` : 'בשבוע שעבר לא נפתחו ריצות לחברים.'} ${now ? `השבוע עד עכשיו: ${fmt(now)}.` : 'השבוע עוד לא נפתחה ריצה.'}`, 'glance');
+    const b = answer('back'); add('חוזרים', returning().n ? `${b.t}.` : 'עוד אין נתונים ממי שהסכים לסטטיסטיקה.', 'glance');
+    const s = D.board ? stuck() : null; if (s) add('כדאי לחזק', `${s.name}. ${s.t} ${s.todo}`, 'glance');
+  }
+  const c = D.crashes.filter((x) => fresh(x.created_at)).length, o = openReports().length, h = linked().filter((x) => fix(x)).length;
+  const bad = [c && `${say(c, 'קריסה אחת', 'קריסות')} ב-7 הימים האחרונים`, o && say(o, 'דיווח אחד פתוח', 'דיווחים פתוחים'), h && `${say(h, 'חיבור Garmin אחד', 'חיבורי Garmin')} שצריך לבדוק`].filter(Boolean);
+  add('תקלות', bad.length ? `${bad.join(', ')}.` : 'אין קריסות, אין דיווחים פתוחים, ואין חיבור שצריך לבדוק.', c ? 'crashes' : o ? 'reports' : h ? 'sources' : 'crashes');
+  add('עלות', `₪${fmt(monthly())} בחודש${n ? `, שהם ₪${fmt(monthly() / n, monthly() % n ? 1 : 0)} לכל משתמש` : ''}.`, 'costs');
+  return out;
+}
+/** The first thing in the app and on the first dashboard: the answer, and under it the summary. Each line opens the page it talks about. */
+/** Counts are bold, so the eye finds them. A length of time (\u05d1-7 days) is not a count. */
+const strong = (t) => t.replace(/(^|[ ₪(])(\d[\d,.]*\d|\d)(?=[ .,%]|$)/g, '$1<strong>$2</strong>');
+const summaryCard = () => { const a = answer('glance'), g = inside().length; return `<div class="answer sum"><p class="say">${a.t}</p>${g ? `<p>${a.s}</p>` : ''}<ul>${summary().map((x) => `<li><button data-go="${x.to}"><span>${x.l}</span><b>${strong(x.text)}</b></button></li>`).join('')}</ul></div>`; };
+const funnel = () => (inside().length || !D.board ? drawSteps() : '<p class="calm">יופיע כשייכנס המשתמש הראשון.</p>');
 R.overview = () => {
-  const wait = waiting(), g = plan(), news = people().filter((p) => fresh(p.created_at)).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  const wait = waiting(), news = people().filter((p) => fresh(p.created_at)).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
   return `
   <div class="today"><div>
-    ${hero()}
-    <h2>מחכה לך${wait.length ? ` (${wait.length})` : ''}</h2>
-    ${wait.map((x) => `<div class="panel ask"><div><b>${esc(x.title)}</b><p class="mute">${esc(x.text)}</p></div><button class="${x.main ? 'primary' : 'soft'}" data-go="${x.to}">${x.key}</button></div>`).join('') || '<div class="panel"><p class="calm">אין כרגע שום דבר שמחכה לך.</p></div>'}
+    ${summaryCard()}
+    <h2 class="${wait.length ? 'due' : ''}">מחכה לך${wait.length ? ` (${wait.length})` : ''}</h2>
+    <div class="panel">${wait.length ? `<ul class="asks">${wait.map((x) => `<li class="ask"><div><b>${esc(x.title)}</b><p class="mute">${esc(x.text)}</p></div><button class="${x.main ? 'primary' : 'soft'}" data-go="${x.to}">${x.key}</button></li>`).join('')}</ul>` : '<p class="calm">אין כרגע שום דבר שמחכה לך.</p>'}</div>
   </div><div>
     <h2>איפה נתקעים</h2><div class="panel">${funnel()}</div>
     <h2>נרשמו השבוע</h2><div class="panel">${news.length ? `<ul class="plain lines">${news.slice(0, 6).map((p) => `<li><span>${esc(p.name || 'בלי שם')}</span><span class="mute small">${ago(p.created_at)}</span></li>`).join('')}</ul>${news.length > 6 ? `<p class="mute small">ועוד ${news.length - 6}</p>` : ''}` : '<p class="calm">אף אחד עדיין.</p>'}</div>
-    <h2>בודק Apple</h2><div class="panel ask"><p class="calm">${reviewLine()}</p><button class="soft" data-go="review">לפרטים</button></div>
-    <h2>הצעד הבא בפרויקט</h2><div class="panel next">${g.next ? `<p><b>${esc(g.next.t)}</b></p><p class="mute">${esc(g.next.title)}. ${WHO[g.next.w] ?? ''}</p>${meter(g.done, g.all)}${away(g)}<button class="soft" data-go="progress">לכל ההתקדמות</button>` : '<p class="calm">עוד לא נכתבו צעדים.</p>'}</div>
   </div></div>`;
 };
 W.overview = () => goLinks();
@@ -297,17 +317,22 @@ const PARTS_OF = {
   flow: { g: 'ריצות ביחד', l: 'מריצה פתוחה להצטרפות', how: 'שלושה מספרים לכל שבוע: ריצות חדשות שנפתחו לחברים, כמה פעמים רצו להצטרף, וכמה הצטרפויות אושרו. הם לא חלקים של אותו שלם, כי לריצה אחת יכולות להיות כמה בקשות.', many: (w) => [['נפתחו', 1, 'planned'], ['רצו להצטרף', 2, 'asked'], ['הצטרפו', 3, 'joined']].map(([l, c, k]) => ({ l, c, v: PARTS_OF[k].weeks(w) })), look: 'line', unit: 'כמות', size: 2 },
   open: { g: 'ריצות ביחד', l: 'מה קורה לריצה פתוחה', how: 'ריצות שהיו פתוחות לחברים והזמן שלהן עבר, מחולקות לשלוש: היה שותף שאושר ולא ביטל, מישהו רצה להצטרף אבל לא היה שותף בסוף, או שאף אחד לא ביקש.', split: splitOpen, look: 'pie', unit: 'ריצות', size: 1 },
   opens: { g: 'ריצות ביחד', l: 'ריצות פתוחות, עם שותף ובלי', how: 'ריצות שהיו פתוחות לחברים והזמן שלהן עבר, לפי השבוע שבו היו. הגובה הוא כל הריצות.', many: (w) => (D.board ? [{ l: 'היה שותף', c: 1, v: w.map((x) => count(x, 'open_yes')) }, { l: 'בלי שותף', c: 0, v: w.map((x) => count(x, 'open') - count(x, 'open_yes')) }] : null), stack: true, look: 'cols', unit: 'ריצות', size: 2 },
-  days: { g: 'ריצות ביחד', l: 'באילו ימים ושעות רצים', how: 'ריצות שהיו פתוחות לחברים והזמן שלהן עבר, לפי יום וחלק ביום. בוקר: 4 עד 11. צהריים: 11 עד 16. ערב: 16 עד 21. לילה: 21 עד 4.', draw: drawDays, size: 3 },
+  team: { g: 'ריצות ביחד', l: 'שניים, או יותר', how: 'ריצות ביחד שכבר היו, לפי מספר האנשים שהיו בהן. ריצה שכמה חברים סימנו נספרת פעם אחת. נספרות גם ריצות שהיית בהן, אם היה בהן עוד משתמש.', many: (w) => (D.board ? [{ l: 'שלושה ויותר', c: 1, v: w.map((x) => count(x, 'group')) }, { l: 'שניים', c: 5, v: w.map((x) => count(x, 'pair')) }] : null), stack: true, look: 'cols', unit: 'ריצות', size: 2, lead: ([a, b]) => partLead(a, b, 'מהריצות ביחד היו של יותר משניים') },
+  home: { g: 'ריצות ביחד', l: 'הצטרפו מההמלצה במסך הבית', how: `מכל ההצטרפויות לריצה של חבר, כמה התחילו בלחיצה על ההמלצה שבמסך הבית. זה מראה מאיפה הגיעו, ולא מוכיח שבלי ההמלצה לא היו רצים. ${CONSENT}`, many: manyHome, stack: true, look: 'cols', unit: 'הצטרפויות', size: 2, lead: ([a, b]) => partLead(a, b, 'מההצטרפויות התחילו בהמלצה'), empty: 'יתחיל להתמלא אחרי עדכון של אפליקציית המשתמשים' },
+  plans: { g: 'אנשים', l: 'איך מכניסים ריצות ליומן', how: 'כל משתמש נספר פעם אחת, לפי הריצות שחברים יכולים לראות. ״מהיומן שבטלפון״: ריצות שהאפליקציה קראה מיומן Google או Apple. מי שחיבר יומן ועוד אין בו ריצה נמצא ב״עוד לא קבעו״.', split: splitPlans, look: 'pie', unit: 'אנשים', size: 2, still: true },
+  days: { g: 'ריצות ביחד', l: 'באילו ימים ושעות רצים', how: 'ריצות שהיו פתוחות לחברים והזמן שלהן עבר, לפי יום וחלק ביום. בוקר: 4 עד 11. צהריים: 11 עד 16. ערב: 16 עד 21. לילה: 21 עד 4.', draw: drawWhen, size: 2 },
+  heat: { g: 'ריצות ביחד', l: 'ימים ושעות בטבלה אחת', how: 'ריצות שהיו פתוחות לחברים והזמן שלהן עבר, לפי יום וחלק ביום. בוקר: 4 עד 11. צהריים: 11 עד 16. ערב: 16 עד 21. לילה: 21 עד 4.', draw: drawTimes, size: 4 },
   hours: { g: 'ריצות ביחד', l: 'באיזה חלק ביום רצים', how: 'ריצות שהיו פתוחות לחברים והזמן שלהן עבר. בוקר: 4 עד 11. צהריים: 11 עד 16. ערב: 16 עד 21. לילה: 21 עד 4.', split: splitHours, look: 'pie', unit: 'ריצות', size: 1 },
   top: { g: 'ריצות ביחד', l: 'מתי הכי הרבה רצים', how: 'שלושת הזמנים עם הכי הרבה ריצות שהיו פתוחות לחברים והזמן שלהן עבר. בוקר: 4 עד 11. צהריים: 11 עד 16. ערב: 16 עד 21. לילה: 21 עד 4.', draw: drawTop, size: 2 },
-  times: { g: 'ריצות ביחד', l: 'כל הימים והשעות', how: 'היום והשעה של ריצות שהיו פתוחות לחברים והזמן שלהן עבר.', draw: drawTimes, size: 4 },
-  steps: { g: 'אנשים', l: 'איפה אנשים נעצרים', how: 'כמה אנשים הגיעו לכל שלב אי פעם. לא חייבים לעבור את השלבים לפי הסדר, ולכן שלב יכול להיות גדול מהקודם.', draw: drawSteps, size: 2, still: true },
+  times: { g: 'ריצות ביחד', l: 'כמה ריצות בכל יום', how: 'היום והשעה של ריצות שהיו פתוחות לחברים והזמן שלהן עבר.', draw: drawDays, size: 2 },
+  steps: { g: 'אנשים', l: 'איפה נתקעים', how: 'כל אדם נספר פעם אחת, לפי השלב הכי רחוק שהגיע אליו אי פעם. מי שהגיע לשלב נספר גם בכל השלבים שלפניו. האחוז: כמה מהשלב הקודם המשיכו. ״קבעו ריצה״: פתחו ריצה, ביקשו להצטרף לריצה של חבר, או אמרו כן להזמנה.', draw: drawSteps, size: 2, still: true },
   in: { g: 'אנשים', l: 'משתמשים', how: 'כל מי שבפנים, בלי החשבון שלך, בלי חשבון הבדיקה של Apple ובלי מי שסימנת ״לא לספור״.', now: () => inside().length, note: () => (pending().length ? `ועוד ${pending().length} מחכים` : 'נכון לעכשיו'), to: 'people' },
   grow: { g: 'אנשים', l: 'משתמשים לאורך זמן', how: 'כמה משתמשים היו בסוף כל שבוע, לפי היום שבו נכנסו. נספר רק מי שנמצא היום: מי שמחק חשבון או נחסם יורד גם מהשבועות הקודמים.', weeks: (w) => { const c = inside().map((p) => monday(p.approved_at ?? p.created_at)); return w.map((x) => c.filter((y) => y <= x).length); }, level: true, look: 'line', unit: 'אנשים', size: 2 },
-  link: { g: 'אנשים', l: 'מאיפה מגיעים האימונים', how: 'מה מחובר לחשבון של כל משתמש. מי שמחובר לשניהם נספר ב-Garmin. ״בלי חיבור בשרת״: מי שלא חיבר, או מי שמביא אימונים מ-Apple Health, כי זה נשאר בטלפון ואי אפשר לדעת.', split: splitLink, look: 'pie', unit: 'אנשים', size: 1, still: true },
+  link: { g: 'אנשים', l: 'מאיפה מגיעים האימונים', how: 'כל משתמש נספר פעם אחת. מי שמחובר גם ל-Garmin וגם ל-Strava נספר ב-Garmin. Apple Health: מי שיש לו אימונים בלי חיבור ל-Garmin או ל-Strava. החיבור עצמו נשאר בטלפון, ולכן זה מה שאפשר להבין מהשרת, וגם מי שייבא קובץ או ניתק שעון נספר שם.', split: splitLink, look: 'pie', unit: 'אנשים', size: 1, still: true },
   fresh: { g: 'אנשים', unit: 'אנשים', l: 'הצטרפו', how: 'אנשים שנכנסו השבוע.', weeks: perWeek(inside, (p) => p.approved_at ?? p.created_at), sum: true },
   friends: { g: 'אנשים', unit: 'חברויות', l: 'חברויות חדשות', how: 'חברויות שאושרו, לפי השבוע שבו נשלחה הבקשה.', weeks: fromWeeks('friendships'), sum: true },
   invites: { g: 'אנשים', l: 'הזמנות שנוצלו', how: 'כמה הזמנות הביאו אדם לאפליקציה, מתוך כל ההזמנות שנוצרו ולא בוטלו.', now: () => D.invites.filter((i) => i.used_by).length, note: () => `מתוך ${D.invites.filter((i) => !i.revoked).length}`, to: 'invites' },
+  sent: { g: 'אנשים', l: 'מה קורה להזמנות', how: 'כל ההזמנות שנוצרו ולא בוטלו: אלה שהביאו אדם לאפליקציה, ואלה שעוד לא נוצלו.', split: splitSent, look: 'pie', unit: 'הזמנות', size: 1, still: true },
   curve: { g: 'חזרה', l: 'כמה ממשיכים, שבוע אחרי שבוע', how: `מכל הטלפונים שכבר הגיעו לשבוע הזה, כמה אחוזים פתחו בו את האפליקציה. שבוע 0 הוא הפעם הראשונה, ולכן הוא תמיד 100%. השורה שמתחת לשבועות היא מספר הטלפונים. ${CONSENT}`, draw: drawCurve, size: 3, still: true },
   last: { g: 'חזרה', l: 'מתי פתחו לאחרונה', how: `כל הטלפונים שפתחו את האפליקציה אי פעם, לפי הפעם האחרונה. ${CONSENT}`, split: splitLast, look: 'pie', unit: 'טלפונים', size: 1, still: true },
   mix: { g: 'חזרה', l: 'טלפונים פעילים, חדשים וחוזרים', how: `טלפונים שפתחו את האפליקציה בכל שבוע. חדש: זה השבוע הראשון שלו. חוזר: כבר פתח בשבוע קודם. ${CONSENT}`, many: manyMix, stack: true, look: 'cols', unit: 'טלפונים', size: 2 },
@@ -320,7 +345,7 @@ const PARTS_OF = {
   workouts: { g: 'אימונים', unit: 'אימונים', l: 'אימונים', how: `כל האימונים בשבוע, גם לבד. ${WEEKS_OF}`, weeks: fromAnon((r) => r.workouts), sum: true },
   km: { g: 'אימונים', unit: 'ק״מ', l: 'קילומטרים', how: `סך הקילומטרים בשבוע. ${WEEKS_OF}`, weeks: fromAnon((r) => Math.round(r.km)), sum: true },
   company: { g: 'אימונים', unit: 'אימונים', l: 'אימונים עם חבר', how: `אימונים שהאדם סימן שהיה בהם חבר. ${WEEKS_OF}`, weeks: fromAnon((r) => r.together), sum: true },
-  alone: { g: 'אימונים', l: 'אימונים, לבד ועם חבר', how: `כל האימונים בשבוע, מחולקים לפי מה שהאדם סימן. ${WEEKS_OF}`, many: (w) => { const a = PARTS_OF.workouts.weeks(w), b = PARTS_OF.company.weeks(w); return [{ l: 'עם חבר', c: 1, v: b }, { l: 'לבד', c: 0, v: a.map((x, i) => Math.max(0, x - b[i])) }]; }, stack: true, look: 'cols', unit: 'אימונים', size: 2 },
+  alone: { g: 'אימונים', l: 'אימונים, לבד ועם חבר', how: `כל האימונים בשבוע, מחולקים לפי מה שהאדם סימן. ${WEEKS_OF}`, many: (w) => { const a = PARTS_OF.workouts.weeks(w), b = PARTS_OF.company.weeks(w); return [{ l: 'עם חבר', c: 1, v: b }, { l: 'לבד', c: 0, v: a.map((x, i) => Math.max(0, x - b[i])) }]; }, stack: true, look: 'cols', unit: 'אימונים', size: 2, lead: shareLead, empty: 'יתחיל להתמלא מגרסה 1.1.0' },
   runs: { g: 'אימונים', unit: 'אימונים', l: 'אימונים מהשעון', how: 'אימונים מכל סוג שהגיעו לשרת מ-Garmin או מ-Strava, לפי היום שבו היו. אימון שהגיע משניהם נספר פעם אחת. מה שמגיע מ-Apple Health נשאר בטלפון.', weeks: fromWeeks('runs_in'), sum: true },
   garmin: { g: 'תקינות', l: 'מחוברים ל-Garmin', how: 'משתמשים עם חיבור פעיל ל-Garmin. מי שמביא ריצות מהאייפון לא נספר כאן.', now: () => linked().filter((x) => x.garmin_since).length, note: () => `מתוך ${inside().length}`, to: 'sources' },
   help: { g: 'תקינות', l: 'צריכים עזרה בחיבור', how: 'החיבור ל-Garmin פג, סירב, או ששום ריצה לא הגיעה.', now: () => linked().filter((x) => fix(x)).length, note: () => 'עם Garmin', to: 'sources' },
@@ -335,10 +360,8 @@ const LOOK = { num: 'מספר', cols: 'עמודות', line: 'קו', pie: 'עוג
 /** The ways a part can be drawn. Parts of one whole never get a line, and different things never get a pie. */
 const looks = (p) => (p.weeks ? (p.level ? ['num', 'line', 'table'] : ['num', 'cols', 'line', 'table']) : p.split ? ['pie', 'bars', 'table'] : p.many ? (p.stack ? ['cols', 'table'] : ['line', 'cols', 'table']) : []);
 const lookOf = (k, v) => { const p = PARTS_OF[k], l = looks(p); return l.includes(v) ? v : p.look ?? l[0] ?? ''; };
-const START = { // each page: an answer in words, then the charts that explain it
-  glance: [['in', '', 1], ['planned', 'num', 1], ['joined', 'num', 1], ['together', 'cols', 3], ['open', 'pie', 1], ['grow', 'line', 2], ['mix', 'cols', 2]],
-  path: [['steps', '', 3], ['link', 'pie', 1], ['flow', 'line', 2], ['opens', 'cols', 2], ['days', '', 3], ['hours', 'pie', 1]],
-  back: [['curve', '', 3], ['last', 'pie', 1], ['active', 'line', 2], ['met', '', 2]],
+const START = { // chosen by the owner on 27.12.2026: the funnel and eleven charts. The rest wait in the list of things to add.
+  glance: [['steps', '', 3], ['link', 'pie', 1], ['together', 'cols', 2], ['grow', 'line', 2], ['alone', 'cols', 2], ['friends', 'cols', 2], ['mix', 'cols', 2], ['met', '', 2], ['days', '', 2], ['plans', 'pie', 2], ['team', 'cols', 2], ['home', 'cols', 2]],
 };
 const fresh0 = () => ({ span: 8, goals: {}, boards: Object.fromEntries(Object.entries(START).map(([k, l]) => [k, l.map(([m, v, w]) => ({ m, v, w }))])) });
 /** What was saved is read with care: an unknown part, look or size is left out and never shown. */
@@ -346,7 +369,7 @@ function readConf(x) {
   const c = fresh0(); if (!x || typeof x !== 'object') return c;
   if ([4, 8, 12, 26].includes(x.span)) c.span = x.span;
   for (const [k, n] of Object.entries(x.goals ?? {})) if (Object.hasOwn(PARTS_OF, k) && PARTS_OF[k].weeks && Number.isInteger(n) && n > 0 && n < 1e6) c.goals[k] = n;
-  for (const k of Object.keys(START)) if (Array.isArray(x.boards?.[k])) c.boards[k] = x.boards[k].filter((i) => i && Object.hasOwn(PARTS_OF, i.m)).slice(0, 24).map((i) => ({ m: i.m, v: lookOf(i.m, i.v), w: [1, 2, 3, 4].includes(i.w) ? i.w : 1 }));
+  for (const k of Object.keys(START)) if (Array.isArray(x.boards?.[k])) c.boards[k] = x.boards[k].filter((i) => i && Object.hasOwn(PARTS_OF, i.m)).slice(0, 24).map((i) => ({ m: i.m, v: lookOf(i.m, i.v), w: [1, 2, 3, 4].includes(i.w) ? i.w : 1, ...(i.shut === true ? { shut: true } : {}) }));
   return c;
 }
 const CONF = 'strive.boards';
@@ -360,32 +383,56 @@ async function saveConf(say) {
 const series = (k, weeks) => PARTS_OF[k].weeks(weeks);
 /** Clean steps for the scale, always whole numbers: 0, 1, 2, 3, 4 or 0, 5, 10, 15... */
 const steps5 = (m) => { m = Math.max(m, 4); const p = 10 ** Math.floor(Math.log10(m / 4)), s = [1, 2, 2.5, 5, 10].map((x) => x * p).find((x) => x >= 1 && x % 1 === 0 && x * 5 >= m); return Array.from({ length: Math.ceil(m / s) + 1 }, (_, i) => i * s); };
-const wait35 = '<p class="calm">יופיע אחרי עדכון קטן בשרת (035).</p>';
+const wait35 = '<p class="calm">המספרים לא נטענו. אפשר ללחוץ על רענון.</p>';
+
+// ---------- what a colour says: 1 good, 2 could be better, 3 needs attention, 0 not judged ----------
+const TONES = [[1, 'טוב'], [2, 'אפשר יותר'], [3, 'דורש טיפול'], [0, 'בלי ציון']];
+/** A part of people who went on: 80% and up is good, half and up could be better. With fewer than three people nothing is judged. */
+const rate = (got, of) => (of < 3 ? 0 : got / of >= 0.8 ? 1 : got / of >= 0.5 ? 2 : 3);
+/** What a week is measured against: the weekly goal, or the average of the whole weeks since the first one with a number, when there are at least three. */
+function baseOf(k, v) { if (conf.goals[k]) return conf.goals[k]; const full = v.slice(0, -1), from = full.findIndex(Boolean), l = from < 0 ? [] : full.slice(from); return l.length >= 3 ? l.reduce((a, x) => a + x, 0) / l.length : null; }
+/** Each week against its measure. The week that has not ended is only ever good, never bad. For crashes and reports less is better. */
+function tonesOf(k, v) {
+  const base = baseOf(k, v), from = v.findIndex(Boolean), low = PARTS_OF[k].low;
+  return v.map((x, i) => { if (base === null || i < from) return 0; const t = low ? (!x ? 1 : x <= base ? 2 : 3) : x >= base ? 1 : x >= base / 2 ? 2 : 3; return i === v.length - 1 && (low || t !== 1) ? 0 : t; });
+}
+/** The rule of the colours of a part, beside how it is counted. */
+const COLOUR = (k, p) => (['steps', 'met', 'back'].includes(k) ? ' הצבע: ירוק מ-80%, צהוב מ-50%, אדום פחות. עם פחות מ-3 אנשים אפור.' : p.weeks && !p.level ? (p.low ? ' הצבע: ירוק כשאין, צהוב עד הקו, אדום מעליו.' : ' הצבע: ירוק מהקו ומעלה, צהוב מחצי ממנו, אדום פחות. הקו הוא היעד, ואם אין יעד, הממוצע. השבוע הנוכחי אפור עד שהוא מגיע לקו.') : '');
+const short1 = (x) => fmt(Math.round(x * 10) / 10, Math.round(x * 10) % 10 ? 1 : 0);
+const toneKey = () => `<ul class="tones" aria-label="מה אומר כל צבע">${TONES.map(([t, l]) => `<li><i class="k${t}"></i>${l}</li>`).join('')}</ul>`;
 
 /** One chart with an axis: columns, columns made of parts, or lines. x: [{ t, tip, sub, week }], s: [{ l, c, v }]. The last week is still open, so it is paler, and its line is dashed. Time runs from left to right, as in the users' app; the days of a week run from the right, as in a Hebrew calendar. */
-function figure({ x, s, look = 'cols', stack = false, unit = '', goal = 0, at = null, open = false, pct = false, few = [], tipOf, rtl = false }) {
+function figure({ x, s, look = 'cols', stack = false, unit = '', goal = 0, at = null, open = false, pct = false, few = [], tipOf, rtl = false, tones = null, mean = 0, empty = 'עוד אין נתונים', shade = null }) {
   const n = x.length, end = n - 1, sums = x.map((_, i) => s.reduce((a, y) => a + y.v[i], 0)), most = Math.max(goal, ...(stack ? sums : s.flatMap((y) => y.v))), ticks = pct ? [0, 25, 50, 75, 100] : steps5(most), top = ticks.at(-1), h = (v) => (v / top) * 100, one = s.length === 1, best = one ? s[0].v.indexOf(Math.max(...s[0].v)) : -1;
   const X = (i) => ((rtl ? n - i - 0.5 : i + 0.5) / n) * 100, pts = (v, a, b) => v.slice(a, b + 1).map((y, i) => `${X(a + i)},${100 - h(y)}`).join(' '), solid = open ? end - 1 : end, gap = n > 12 ? Math.ceil(n / 7) : 1;
   const cap = (i) => (look === 'line' ? one && ((pct && (!i || s[0].v[i] !== s[0].v[i - 1])) || i === best || i === end || i === at) : (one || stack) && (n <= 12 || i === best || i === end || i === at)), val = (v) => (pct ? `${fmt(v)}%` : fmt(v));
-  const tip = (i) => (tipOf ? tipOf(i) : one ? `${fmt(s[0].v[i])} ${unit}|${x[i].tip}` : `${stack ? `${fmt(sums[i])} ${unit}` : x[i].tip}|${stack ? `${x[i].tip}\n` : ''}${s.map((y) => `${y.l}: ${fmt(y.v[i])}`).join('\n')}`) + (goal ? `\nהיעד ${fmt(goal)}` : '');
+  const tip = (i) => (tipOf ? tipOf(i) : one ? `${fmt(s[0].v[i])} ${unit}|${x[i].tip}` : `${stack ? `${fmt(sums[i])} ${unit}` : x[i].tip}|${stack ? `${x[i].tip}\n` : ''}${s.map((y) => `${y.l}: ${fmt(y.v[i])}`).join('\n')}`) + (goal ? `\nהיעד ${fmt(goal)}` : mean ? `\nהממוצע ${short1(mean)}` : '');
   const inner = (i) => (look === 'line' ? s.map((y) => `<i class="fig-dot f${y.c} ${few[i] ? 'hollow' : ''}" style="bottom:${h(y.v[i])}%">${cap(i) ? `<b>${val(y.v[i])}</b>` : ''}</i>`).join('')
     : stack ? `<i class="fig-pile" style="height:${h(sums[i])}%">${cap(i) ? `<b>${fmt(sums[i])}</b>` : ''}${s.map((y) => (y.v[i] ? `<u class="f${y.c}" style="flex-grow:${y.v[i]}"></u>` : '')).join('')}</i>`
-    : s.map((y) => `<i class="fig-col f${y.c}" style="height:${h(y.v[i])}%">${cap(i) ? `<b>${val(y.v[i])}</b>` : ''}</i>`).join(''));
-  const none = !sums.some(Boolean);
-  return `<div class="fig ${none ? 'fig-none' : ''}">${one ? '' : `<ul class="fig-key">${s.map((y) => `<li><i class="f${y.c}"></i>${y.l}</li>`).join('')}</ul>`}<div class="fig-unit" dir="${rtl ? 'rtl' : 'ltr'}">${pct ? '' : unit}</div>
+    : s.map((y) => `<i class="fig-col ${tones ? `k${tones[i]}` : `f${shade ? shade[i] : y.c}`}" style="height:${h(y.v[i])}%">${cap(i) ? `<b>${val(y.v[i])}</b>` : ''}</i>`).join(''));
+  const none = !sums.some(Boolean), keys = [...(one && look !== 'line' ? [] : s.filter((y) => y.l).map((y) => `<li><i class="${look === 'line' ? 'as-line' : ''} f${y.c}"></i>${y.l}</li>`)), ...(goal || mean ? [`<li><i class="as-dash"></i>${goal ? `היעד: ${fmt(goal)}` : `הממוצע: ${short1(mean)}`}</li>`] : [])];
+  return `<div class="fig ${none ? 'fig-none' : ''}">${keys.length && !none ? `<ul class="fig-key">${keys.join('')}</ul>` : ''}<div class="fig-unit" dir="${rtl ? 'rtl' : 'ltr'}">${pct ? '' : unit}</div>
     <div class="fig-body ${look === 'line' ? 'fig-line' : ''} ${n > 12 ? 'fig-tight' : ''}" dir="${rtl ? 'rtl' : 'ltr'}"><div class="fig-ax" aria-hidden="true">${ticks.map((v) => `<span style="bottom:${h(v)}%">${val(v)}</span>`).join('')}</div>
-    <div class="fig-plot">${none ? '<p class="calm" dir="rtl">עוד אין נתונים</p>' : ''}${ticks.map((v) => `<s style="bottom:${h(v)}%"></s>`).join('')}${look === 'line' ? `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${s.map((y) => `${one && solid > 0 ? `<polygon class="f${y.c}" points="${X(0)},100 ${pts(y.v, 0, solid)} ${X(solid)},100"/>` : ''}<polyline class="f${y.c}" points="${pts(y.v, 0, solid)}"/>${open && end ? `<polyline class="f${y.c} fig-open" points="${pts(y.v, end - 1, end)}"/>` : ''}`).join('')}</svg>` : ''}${goal ? `<div class="goal" style="bottom:${h(goal)}%"><span>היעד ${fmt(goal)}</span></div>` : ''}
-    ${x.map((p, i) => `<button class="c ${open && i === end ? 'now' : ''} ${at === null ? '' : at === i ? 'sel' : 'dim'}" ${p.week ? `data-week="${p.week}" aria-pressed="${at === i}"` : ''} data-tip="${esc(tip(i))}">${inner(i)}</button>`).join('')}</div>
+    <div class="fig-plot">${none ? `<p class="calm" dir="rtl">${empty}</p>` : ''}${ticks.map((v) => `<s style="bottom:${h(v)}%"></s>`).join('')}${look === 'line' ? `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${s.map((y) => `${one && solid > 0 ? `<polygon class="f${y.c}" points="${X(0)},100 ${pts(y.v, 0, solid)} ${X(solid)},100"/>` : ''}<polyline class="f${y.c}" points="${pts(y.v, 0, solid)}"/>${open && end ? `<polyline class="f${y.c} fig-open" points="${pts(y.v, end - 1, end)}"/>` : ''}`).join('')}</svg>` : ''}${goal ? `<div class="goal" style="bottom:${h(goal)}%"></div>` : mean && !none ? `<div class="goal" style="bottom:${h(mean)}%"></div>` : ''}
+    ${x.map((p, i) => `<button class="c ${open && i === end ? 'now' : ''} ${at === null ? '' : at === i ? 'sel' : 'dim'}" ${p.week ? `data-week="${p.week}" aria-pressed="${at === i}"` : ''} ${p.day === undefined ? '' : `data-day="${p.day}" aria-pressed="${at === i}"`} data-tip="${esc(tip(i))}">${inner(i)}</button>`).join('')}</div>
     <div class="fig-x" aria-hidden="true">${x.map((p, i) => `<span>${i !== end && gap > 1 && ((end - i) % gap || end - i < gap) ? '' : p.t}${p.sub ? `<small>${p.sub}</small>` : ''}</span>`).join('')}</div></div></div>`;
 }
+/** The part of the workouts that were with a friend: the last whole week against the first one that has workouts. */
+function shareLead([a, b]) {
+  const all = a.v.map((x, i) => x + b.v[i]).slice(0, -1), from = all.findIndex(Boolean), to = all.length - 1; if (from < 0 || !all[to]) return '';
+  const p = (i) => Math.round((a.v[i] / all[i]) * 100), d = p(to) - p(from), t = from === to || all[from] < 3 || all[to] < 3 || !d ? 0 : d > 0 ? 1 : 3;
+  return `<b class="tone k${t}">${t ? (d > 0 ? '▲ ' : '▼ ') : ''}${p(to)}%</b> עם חבר בשבוע שעבר${from === to ? '' : `, לעומת ${p(from)}% לפני ${to - from === 1 ? 'שבוע' : `${to - from} שבועות`}`}`;
+}
+/** One part out of the whole, over all the weeks on the screen. A few cases are said as a count too, so a percent of three runs is not read as a rule. */
+function partLead(a, b, l) { const n = a.v.reduce((x, y) => x + y, 0), all = n + b.v.reduce((x, y) => x + y, 0); return all ? `<b class="tone k0">${Math.round((n / all) * 100)}%</b> ${l}, ${fmt(n)} מתוך ${fmt(all)}` : ''; }
 const weekX = (weeks) => weeks.map((w, i) => ({ t: i === weeks.length - 1 ? 'השבוע' : short(w), tip: i === weeks.length - 1 ? 'השבוע, עד עכשיו' : `שבוע מ-${short(w)}`, week: w }));
 /** Under the title: the average of the whole weeks, or the change for something that only grows. */
-function lead(p, v) { const full = v.slice(0, -1); if (!full.length || !v.some(Boolean)) return ''; const mean = Math.round((full.reduce((a, x) => a + x, 0) / full.length) * 10) / 10; if (p.level) { const d = v.at(-1) - v[0]; return d ? `${fmt(Math.abs(d))} ${d > 0 ? 'יותר' : 'פחות'} מאשר לפני ${v.length - 1} שבועות` : `אותו מספר כמו לפני ${v.length - 1} שבועות`; } return `בממוצע ${fmt(mean, mean % 1 ? 1 : 0)} בשבוע, בלי השבוע הנוכחי`; }
+function lead(k, v) { const p = PARTS_OF[k], base = baseOf(k, v); if (v.length < 2 || !v.some(Boolean)) return ''; if (p.level) { const d = v.at(-1) - v[0]; return d ? `<b class="tone k${d > 0 ? 1 : 3}">${d > 0 ? '▲' : '▼'} ${fmt(Math.abs(d))}</b> ${d > 0 ? 'יותר' : 'פחות'} מאשר לפני ${v.length - 1} שבועות` : `אותו מספר כמו לפני ${v.length - 1} שבועות`; } return base === null ? 'הצבעים והקו יופיעו אחרי שלושה שבועות מלאים' : ''; }
 function chart(k, look, weeks, at) {
   const p = PARTS_OF[k], v = series(k, weeks); if (!v) return wait35;
-  return `<p class="was">${lead(p, v)}</p>${figure({ x: weekX(weeks), s: [{ l: p.l, c: 1, v }], look, unit: p.unit, goal: conf.goals[k] ?? 0, at, open: !p.level })}`;
+  const say = lead(k, v); return `${say ? `<p class="was">${say}</p>` : ''}${figure({ x: weekX(weeks), s: [{ l: p.level ? p.unit ?? p.l : p.l, c: 1, v }], look, unit: p.unit, goal: conf.goals[k] ?? 0, at, open: !p.level, ...(p.level ? {} : { tones: look === 'cols' ? tonesOf(k, v) : null, mean: baseOf(k, v) ?? 0 }) })}`;
 }
-const manyChart = (p, look, weeks, at) => { const s = p.many(weeks); return s ? (look === 'table' ? `<div class="wide short"><table><thead><tr><th>שבוע מ-</th>${s.map((y) => `<th class="n">${y.l}</th>`).join('')}</tr></thead><tbody>${weeks.map((w, i) => `<tr><td>${i === weeks.length - 1 ? 'השבוע, עד עכשיו' : day(w)}</td>${s.map((y) => `<td class="n">${fmt(y.v[i])}</td>`).join('')}</tr>`).reverse().join('')}</tbody></table></div>` : figure({ x: weekX(weeks), s, look, stack: p.stack, unit: p.unit, at, open: true })) : wait35; };
+const manyChart = (p, look, weeks, at) => { const s = p.many(weeks); return s ? (look === 'table' ? `<div class="wide short"><table><thead><tr><th>שבוע מ-</th>${s.map((y) => `<th class="n">${y.l}</th>`).join('')}</tr></thead><tbody>${weeks.map((w, i) => `<tr><td>${i === weeks.length - 1 ? 'השבוע, עד עכשיו' : day(w)}</td>${s.map((y) => `<td class="n">${fmt(y.v[i])}</td>`).join('')}</tr>`).reverse().join('')}</tbody></table></div>` : `${p.lead ? `<p class="was">${p.lead(s)}</p>` : ''}${figure({ x: weekX(weeks), s, look, stack: p.stack, unit: p.unit, at, open: true, empty: p.empty })}`) : wait35; };
 /** Whole percents that always add up to 100: what is left goes to the parts that lost most in the rounding. */
 function whole(l) { const f = l.map((x) => Math.floor(x * 100 + 1e-9)), by = l.map((x, i) => [x * 100 - f[i], i]).sort((a, b) => b[0] - a[0]); for (let i = 0, left = 100 - f.reduce((a, x) => a + x, 0); i < left; i++) f[by[i % by.length][1]]++; return f; }
 /** One whole and its parts: a pie with the whole in its middle, the count of each part beside its name. */
@@ -401,11 +448,11 @@ function splitChart(p, look, weeks) {
 }
 function number(p, k, weeks, at) {
   if (p.now) return `<b class="big">${p.now()}</b><span class="was">${p.note?.() ?? ''}</span>`;
-  const v = series(k, weeks); if (!v) return '<b class="big">—</b><span class="was">מחכה לעדכון בשרת</span>';
+  const v = series(k, weeks); if (!v) return '<b class="big">—</b><span class="was">לא נטען</span>';
   const i = at ?? v.length - 1, goal = conf.goals[k];
   return `<b class="big">${fmt(v[i])}</b><span class="was">${at === null ? (p.level ? 'נכון לעכשיו' : 'השבוע, עד עכשיו') : `בשבוע מ-${short(weeks[i])}`}</span><span class="was">${i ? `${at === null ? 'בשבוע שעבר' : 'בשבוע שלפניו'}: ${fmt(v[i - 1])}` : ''}${goal ? `${i ? ', ' : ''}היעד ${fmt(goal)}` : ''}</span>`;
 }
-const tableOf = (k, weeks) => { const v = series(k, weeks); return v ? `<div class="wide short"><table><thead><tr><th>שבוע מ-</th><th class="n">${PARTS_OF[k].l}</th></tr></thead><tbody>${weeks.map((w, i) => `<tr><td>${i === weeks.length - 1 ? 'השבוע, עד עכשיו' : day(w)}</td><td class="n">${fmt(v[i])}</td></tr>`).reverse().join('')}</tbody></table></div>` : wait35; };
+const tableOf = (k, weeks) => { const v = series(k, weeks), t = v && !PARTS_OF[k].level ? tonesOf(k, v) : []; return v ? `<div class="wide short"><table><thead><tr><th>שבוע מ-</th><th class="n">${PARTS_OF[k].l}</th></tr></thead><tbody>${weeks.map((w, i) => `<tr><td>${i === weeks.length - 1 ? 'השבוע, עד עכשיו' : day(w)}</td><td class="n">${t[i] ? `<b class="tone k${t[i]}">${fmt(v[i])}</b>` : fmt(v[i])}</td></tr>`).reverse().join('')}</tbody></table></div>` : wait35; };
 
 /** The answer to the question of the page, in one line, and one thing worth doing about it. */
 function answer(name) {
@@ -415,23 +462,41 @@ function answer(name) {
     if (!r.n) return { t: 'עוד אין נתונים', s: CONSENT };
     return w ? { t: `${fmt(w.back)} מתוך ${fmt(w.of)} חזרו אחרי ${after(w.w)}`, s: 'כמה טלפונים פתחו שוב את האפליקציה, מתוך מי שכבר עבר לו מספיק זמן.' } : { t: 'עוד מוקדם לדעת', s: 'צריך שיעברו שבועיים מהפעם הראשונה של מישהו.' };
   }
-  if (!D.board) return { t: 'מחכה לעדכון בשרת', s: 'המספרים כאן יופיעו אחרי עדכון 035.' };
-  if (name === 'path') { const s = stuck(); return s ? { t: `השלב שכדאי לחזק: ${s.name}`, s: `${fmt(s.got)} מתוך ${fmt(s.of)} הגיעו אליו. ${s.todo}`, key: s.key === 'data' ? 'לראות מי מחובר' : '', to: 'sources' } : { t: 'אף אחד לא נעצר בדרך', s: 'כל מי שבפנים כבר רץ עם מישהו.' }; }
+  if (!D.board) return { t: 'חלק מהמספרים לא נטענו', s: 'אפשר ללחוץ על רענון.' };
   const v = series('together', lastWeeks(3)), d = v[1] - v[0], q = conf.goals.together, s = stuck();
-  return { t: `${v[1] === 1 ? 'אדם אחד רץ' : `${fmt(v[1])} אנשים רצו`} ביחד בשבוע שעבר`, s: `${d ? `${fmt(Math.abs(d))} ${d > 0 ? 'יותר' : 'פחות'} מהשבוע שלפניו` : 'כמו בשבוע שלפניו'}. השבוע עד עכשיו: ${fmt(v[2])}.${q ? ` היעד: ${fmt(q)}.` : ''}`, key: s ? 'איפה אנשים נעצרים' : '', to: 'path' };
+  return { t: `${v[1] === 1 ? 'אדם אחד רץ' : `${fmt(v[1])} אנשים רצו`} ביחד בשבוע שעבר`, s: `${d ? `${Math.abs(d) === 1 ? 'אחד' : fmt(Math.abs(d))} ${d > 0 ? 'יותר' : 'פחות'} מהשבוע שלפניו` : 'כמו בשבוע שלפניו'}. השבוע עד עכשיו: ${fmt(v[2])}.${q ? ` היעד: ${fmt(q)}.` : ''}` };
 }
 const after = (w) => (w === 1 ? 'שבוע' : w === 2 ? 'שבועיים' : w === 4 ? 'חודש' : w === 8 ? 'חודשיים' : `${w} שבועות`);
+/** A folded chart still says its main number, in one line. */
+function brief(k, weeks) {
+  const p = PARTS_OF[k], end = weeks.length - 2; if (p.now) return p.now();
+  if (k === 'steps') { const f = way(); return f?.[0].n ? `<b class="tone k${rate(f.at(-1).n, f[0].n)}">${Math.round((f.at(-1).n / f[0].n) * 100)}%</b> רצו ביחד` : ''; }
+  if (k === 'met') { const m = returning().met; return m?.of ? `<b class="tone k${rate(m.back, m.of)}">${fmt(m.back)} מתוך ${fmt(m.of)}</b> חזרו` : ''; }
+  if (k === 'days' || k === 'heat') { if (!D.board) return ''; const l = DAYS.flatMap((d, i) => PARTS.map(([q], j) => ({ t: `${i === 6 ? 'שבת' : `יום ${d}`}, ${q}`, n: timeOf(weeks, i, j) }))).reduce((a, x) => (x.n > a.n ? x : a), { n: 0 }); return l.n ? `הכי הרבה: ${l.t}` : ''; }
+  if (p.weeks) { const v = series(k, weeks); return !v || !v.some(Boolean) ? '' : p.level ? `<b>${fmt(v.at(-1))}</b> עכשיו` : `<b class="tone k${tonesOf(k, v)[end]}">${fmt(v[end])}</b> בשבוע שעבר`; }
+  if (p.many) { const l = p.many(weeks); return !l ? '' : p.lead ? p.lead(l) : p.stack && l.some((y) => y.v[end]) ? `<b>${fmt(l.reduce((a, y) => a + y.v[end], 0))}</b> בשבוע שעבר` : ''; }
+  if (p.split) { const l = p.split(weeks), all = l?.reduce((a, x) => a + x.n, 0), top = all && l.reduce((a, x) => (x.n > a.n ? x : a)); return top ? `${esc(top.l)} <b>${Math.round((top.n / all) * 100)}%</b>` : ''; }
+  return '';
+}
+/** How wide each part is, in sixths. A folded one is a line of its own, and what stays open in a row takes the whole of it. */
+function widths(list) {
+  const u = list.map((x) => (x.shut ? 6 : [0, 2, 3, 4, 6][x.w])); if (!list.some((x) => x.shut)) return u;
+  let from = 0, sum = 0; const close = (to) => { if (to > from && sum < 6) u[to - 1] += 6 - sum; from = to; sum = 0; };
+  u.forEach((n, i) => { if (sum + n > 6) close(i); sum += n; if (sum === 6) { from = i + 1; sum = 0; } }); close(u.length); return u;
+}
 function boardPage(name) {
-  const weeks = lastWeeks(conf.span), at = week && weeks.includes(week) ? weeks.indexOf(week) : null, list = conf.boards[name], ctx = at === null ? weeks : [weeks[at]], a = answer(name);
+  const weeks = lastWeeks(conf.span), at = week && weeks.includes(week) ? weeks.indexOf(week) : null, list = conf.boards[name], ctx = at === null ? weeks : [weeks[at]], a = answer(name), wide = widths(list);
   const card = (it, i) => {
-    const k = it.m, p = PARTS_OF[k], tile = it.v === 'num' || p.now, body = p.draw ? p.draw(ctx, at) : p.split ? splitChart(p, it.v, ctx) : p.many ? manyChart(p, it.v, weeks, at) : tile ? number(p, k, weeks, at) : it.v === 'table' ? tableOf(k, weeks) : chart(k, it.v, weeks, at);
-    return `<section class="part-card w${it.w} ${tile ? 'tile' : 'panel'}" data-i="${i}" ${editing ? 'draggable="true"' : ''}><h2>${p.l}${!tile && p.weeks && !p.level ? ' בכל שבוע' : ''}</h2>${how ? `<p class="how-text">${p.how}${at !== null && p.still ? ' לא משתנה לפי השבוע שבחרת.' : ''}</p>` : ''}
-      ${body}${p.now && p.to && !editing ? `<button class="cover" data-go="${p.to}" aria-label="${p.l}: לפתוח"></button>` : ''}
+    const shut = !!it.shut && !editing;
+    const k = it.m, p = PARTS_OF[k], tile = it.v === 'num' || p.now, body = shut ? '' : p.draw ? p.draw(ctx, at) : p.split ? splitChart(p, it.v, ctx) : p.many ? manyChart(p, it.v, weeks, at) : tile ? number(p, k, weeks, at) : it.v === 'table' ? tableOf(k, weeks) : chart(k, it.v, weeks, at);
+    return `<section class="part-card w${it.w} ${tile ? 'tile' : 'panel'} ${shut ? 'shut' : ''}" style="--u:${wide[i]}" data-i="${i}" ${editing ? 'draggable="true"' : ''}><div class="part-top"><h2>${p.l}${!tile && p.weeks && !p.level ? ' בכל שבוע' : ''}</h2>${shut ? `<span class="brief">${brief(k, weeks)}</span>` : ''}${editing ? '' : `<button class="fold-key" data-shut aria-expanded="${!shut}" aria-label="${shut ? 'להרחיב' : 'לצמצם'}: ${p.l}" title="${shut ? 'להרחיב' : 'לצמצם'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`}</div>${how && !shut ? `<p class="how-text">${p.how}${COLOUR(k, p)}${at !== null && p.still ? ' לא משתנה לפי השבוע שבחרת.' : ''}</p>` : ''}
+      ${body}${p.now && p.to && !editing && !shut ? `<button class="cover" data-go="${p.to}" aria-label="${p.l}: לפתוח"></button>` : ''}
       ${editing ? `<div class="tools"><button data-move="-1" ${i ? '' : 'disabled'} aria-label="להזיז אחורה: ${p.l}">▶</button><button data-move="1" ${i < list.length - 1 ? '' : 'disabled'} aria-label="להזיז קדימה: ${p.l}">◀</button><button class="off" data-more aria-expanded="${more === i}" aria-label="לשנות: ${p.l}">לשנות</button><button class="off" data-off aria-label="להסיר: ${p.l}">להסיר</button>
         ${more === i ? `<div class="more">${looks(p).length > 1 ? `<label>תצוגה <select data-look>${looks(p).map((v) => `<option value="${v}" ${v === it.v ? 'selected' : ''}>${LOOK[v]}</option>`).join('')}</select></label>` : ''}<label>רוחב <select data-size>${Object.entries(SIZE).map(([v, l]) => `<option value="${v}" ${Number(v) === it.w ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         ${p.weeks && !p.level ? `<label>יעד לשבוע <input data-goal type="number" min="0" max="999999" inputmode="numeric" value="${conf.goals[k] ?? ''}" placeholder="אין"></label>` : ''}</div>` : ''}</div>` : ''}</section>`; };
   const bar = editing ? `<div class="row edit-bar"><button class="primary" id="add">להוסיף נתון</button><label class="row">כמה זמן אחורה <select id="span">${[4, 8, 12, 26].map((n) => `<option value="${n}" ${n === conf.span ? 'selected' : ''}>${n} שבועות</option>`).join('')}</select></label><button class="quiet" id="reset">ברירת מחדל</button><span class="grow"></span><button class="quiet" id="undo">ביטול</button><button class="soft" id="done">סיום ושמירה</button></div>` : '';
-  return `${bar || `<div class="answer"><div><p class="say">${a.t}</p><p>${a.s}</p></div>${a.key ? `<button data-go="${a.to}">${a.key}</button>` : ''}</div>`}
+  return `${bar || `<div class="answer"><div><p class="say">${a.t}</p><p>${a.s}</p></div></div>`}
+  ${editing || !list.length ? '' : `<div class="row key-row">${inside().length ? toneKey() : ''}<span class="grow"></span><button class="link" id="fold-all">${list.every((x) => x.shut) ? 'להרחיב הכול' : 'לצמצם הכול'}</button></div>`}
   ${at === null ? '' : `<div class="row one-week"><b>מוצג רק השבוע מ-${short(week)}</b><button class="soft" id="all-weeks">לחזור לכל השבועות</button></div>`}
   <div class="dash ${editing ? 'arrange' : ''}">${list.map(card).join('') || '<div class="panel empty w4">הדשבורד ריק. לוחצים על ״לערוך״ ואז על ״להוסיף נתון״.</div>'}</div>
   ${editing ? '' : `<div class="row foot-keys"><button class="quiet" id="edit">לערוך</button><button class="quiet" id="how" aria-pressed="${how}">${how ? 'להסתיר הסברים' : 'איך זה נספר'}</button></div>`}`;
@@ -441,7 +506,7 @@ function picker(name) {
   let d = $('#picker'); if (!d) { d = document.createElement('dialog'); d.id = 'picker'; d.setAttribute('aria-label', 'להוסיף נתון'); document.body.append(d); }
   const groups = [...new Set(Object.values(PARTS_OF).map((p) => p.g))], on = (k) => conf.boards[name].some((x) => x.m === k);
   d.innerHTML = `<div class="row spread"><h2 class="flat-h">להוסיף נתון</h2><button class="soft" data-close>סיום</button></div><input id="find" type="search" placeholder="חיפוש, למשל קריסות" aria-label="חיפוש נתון">
-    ${groups.map((g) => `<div data-g><h3>${g}</h3>${Object.entries(PARTS_OF).filter(([, p]) => p.g === g).map(([k, p]) => `<div class="opt" data-text="${esc(`${p.l} ${p.how}`)}"><div><b>${p.l}</b><p class="mute small">${p.how}</p></div><button class="${on(k) ? 'quiet' : 'primary'}" data-add="${k}" aria-label="להוסיף: ${p.l}">${on(k) ? 'להוסיף שוב' : 'להוסיף'}</button></div>`).join('')}</div>`).join('')}`;
+    ${groups.map((g) => `<div data-g><h3>${g}</h3>${Object.entries(PARTS_OF).filter(([, p]) => p.g === g).map(([k, p]) => `<div class="opt" data-text="${esc(`${p.l} ${p.how}`)}"><div><b>${p.l}</b><p class="mute small">${p.how}</p></div><button class="${on(k) ? 'quiet' : 'soft'}" data-add="${k}" aria-label="להוסיף: ${p.l}">${on(k) ? 'להוסיף שוב' : 'להוסיף'}</button></div>`).join('')}</div>`).join('')}`;
   const fill = () => { if (editing && view === name) show(name); }; d.querySelector('[data-close]').onclick = () => { d.close(); fill(); }; d.onclose = fill;
   d.querySelector('#find').oninput = (e) => { const q = e.target.value.trim(); d.querySelectorAll('.opt').forEach((o) => (o.hidden = !!q && !o.dataset.text.includes(q))); d.querySelectorAll('[data-g]').forEach((g) => (g.hidden = ![...g.querySelectorAll('.opt')].some((o) => !o.hidden))); };
   d.querySelectorAll('[data-add]').forEach((b) => (b.onclick = () => { if (conf.boards[name].length >= 24) return toast('עד 24 נתונים בדשבורד'); const p = PARTS_OF[b.dataset.add]; conf.boards[name].push({ m: b.dataset.add, v: lookOf(b.dataset.add, null), w: p.size ?? 1 }); b.textContent = 'נוסף'; b.className = 'quiet'; }));
@@ -450,7 +515,10 @@ function picker(name) {
 function wireBoard(name) {
   goLinks(); tips(); const list = conf.boards[name], again = (sel) => { show(name); if (sel) document.querySelector(sel)?.focus(); }, click = (s, f) => { const b = $(s); if (b) b.onclick = f; };
   document.querySelectorAll('[data-week]').forEach((b) => (b.onclick = () => { if (editing) return; const w = b.dataset.week; week = week === w ? null : w; again(`[data-week="${w}"]`); }));
+  document.querySelectorAll('[data-day], [data-all-days]').forEach((b) => (b.onclick = () => { if (editing) return; const d = b.dataset.day === undefined ? dayPick : Number(b.dataset.day), i = b.closest('[data-i]').dataset.i; dayPick = dayPick === d ? null : d; again(`[data-i="${i}"] [data-day="${d}"]`); }));
   click('#how', () => { how = !how; again('#how'); }); const span = $('#span'); if (span) span.onchange = () => { conf.span = Number(span.value); again('#span'); };
+  if (!editing) document.querySelectorAll('.part-top').forEach((e) => (e.onclick = () => { const i = Number(e.closest('[data-i]').dataset.i), x = list[i]; if (x.shut) delete x.shut; else x.shut = true; saveConf(); again(`[data-i="${i}"] [data-shut]`); }));
+  click('#fold-all', () => { const all = list.every((x) => x.shut); for (const x of list) if (all) delete x.shut; else x.shut = true; saveConf(); again('#fold-all'); });
   click('#all-weeks', () => { week = null; again(); }); click('#edit', () => { editing = JSON.stringify(conf); week = null; more = null; how = false; again('#add'); scrollTo(0, 0); });
   click('#add', () => picker(name)); click('#done', () => { editing = null; saveConf(true); again('#edit'); }); click('#undo', () => { conf = readConf(JSON.parse(editing)); editing = null; again('#edit'); });
   click('#reset', () => { if (confirm('להחזיר את הדשבורד הזה למה שהיה בהתחלה?')) { conf.boards[name] = fresh0().boards[name]; more = null; again('#add'); } });
@@ -484,25 +552,59 @@ function tips() {
 const STEPS = [['people', 'בפנים'], ['data', 'יש להם ריצות', 'להביא ריצות לאפליקציה', 'כדאי לשאול אם חיברו שעון או את Apple Health.'], ['friend', 'יש להם חבר', 'להוסיף חבר ראשון', 'כדאי להזכיר להזמין חבר אחד.'], ['planned', 'פתחו ריצה לחברים', 'לפתוח ריצה לחברים', 'כדאי לבקש לפתוח ריצה אחת השבוע.'], ['together', 'רצו ביחד', 'לרוץ ביחד בפעם הראשונה', 'כדאי לבדוק אם בקשות להצטרף נשארות בלי תשובה.']];
 const reached = () => (D.board ? { people: D.board.people, ...D.board.steps } : null);
 /** The step before which most people stop. */
-function stuck() { const g = reached(); if (!g?.people) return null; let best = null; for (let i = 1; i < STEPS.length; i++) { const lost = g[STEPS[i - 1][0]] - g[STEPS[i][0]]; if (lost > 0 && lost > (best?.lost ?? 0)) best = { key: STEPS[i][0], name: STEPS[i][2], todo: STEPS[i][3], got: g[STEPS[i][0]], of: g.people, lost }; } return best; }
+/** The funnel (migration 037): each person once, by the farthest step, so each number is a part of the one before it. Without it: the separate steps of 035. */
+const WAY = [['people', 'נכנסו לאפליקציה'], ['friend', 'יש להם חבר', 'להוסיף חבר ראשון', 'כדאי להזכיר להזמין חבר אחד.'], ['plan', 'קבעו ריצה', 'לקבוע ריצה ראשונה', 'כדאי לבקש לפתוח ריצה אחת השבוע, או להצטרף לריצה של חבר.'], ['together', 'רצו ביחד', 'לרוץ ביחד בפעם הראשונה', 'כדאי לבדוק אם בקשות להצטרף נשארות בלי תשובה.']];
+const way = () => (D.board?.funnel ? WAY.map(([k, l, name, todo]) => ({ key: k, l, name, todo, n: k === 'people' ? D.board.people : D.board.funnel[k] })) : null);
+/** The place to work on: in the funnel, the step with the lowest part that went on. Without it, where most people are missing. */
+function stuck() {
+  const f = way(), g = reached(); if (!g?.people) return null;
+  const l = f ? f.slice(1).map((x, i) => ({ ...x, got: x.n, of: f[i].n, lost: f[i].n - x.n })) : STEPS.slice(1).map(([key, , name, todo], i) => ({ key, name, todo, got: g[key], of: g.people, lost: g[STEPS[i][0]] - g[key] }));
+  const top = l.filter((x) => x.lost > 0).reduce((a, x) => (!a || (f ? x.got / x.of < a.got / a.of : x.lost > a.lost) ? x : a), null); return top && { ...top, t: `${fmt(top.got)} מתוך ${fmt(top.of)} ${f ? 'המשיכו לשלב הזה' : 'הגיעו אליו'}.` };
+}
+/** Each step is as wide as its part of all the people, and between two steps stands how many went on. */
+function drawFunnel(f) {
+  const all = f[0].n, w = (n) => (all ? Math.max(1.5, (n / all) * 100) : 0), got = D.board.steps.data;
+  return `<div class="way">${f.map((x, i) => { const p = f[i - 1], a = w(x.n), b = w((f[i + 1] ?? x).n), lost = p ? p.n - x.n : 0;
+    return `${p ? `<p class="way-go">${p.n ? `<b class="tone k${rate(x.n, p.n)}">${Math.round((x.n / p.n) * 100)}%</b> <span>המשיכו${lost ? `, ${say(lost, 'אחד נעצר', 'נעצרו')} כאן` : ''}</span>` : '<span>אף אחד עוד לא הגיע לכאן</span>'}</p>` : ''}
+    <div class="way-row"><span class="way-l">${x.l}</span><svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polygon class="${p ? `k${rate(x.n, p.n)}` : 'first'}" points="${50 - a / 2},0 ${50 + a / 2},0 ${50 + b / 2},40 ${50 - b / 2},40"/></svg><b class="num">${fmt(x.n)}</b></div>`; }).join('')}
+    ${all ? `<p class="way-sum">מכל מי שנכנס, <b>${Math.round((f.at(-1).n / all) * 100)}%</b> כבר רצו ביחד. ל-${fmt(got)} מתוך ${fmt(all)} יש אימונים באפליקציה.</p>` : ''}</div>`;
+}
 const meterRow = (l, n, all, hot) => `<li class="${hot ? 'hot' : ''}"><span>${l}</span><i><s style="width:${all ? Math.min(100, (n / all) * 100) : 0}%"></s></i><b class="num">${fmt(n)}</b></li>`;
-function drawSteps() { const g = reached(), s = stuck(); return g ? `<ul class="funnel big">${STEPS.map(([k, l]) => meterRow(l, g[k], g.people, s?.key === k)).join('')}</ul>` : wait35; }
+function drawSteps() { const f = way(), g = reached(), s = stuck(); return f ? drawFunnel(f) : g ? `<ul class="funnel big">${STEPS.map(([k, l]) => meterRow(l, g[k], g.people, s?.key === k)).join('')}</ul>` : wait35; }
 const total = (weeks, what) => weeks.reduce((a, w) => a + count(w, what), 0);
-function splitOpen(weeks) { if (!D.board) return null; const all = total(weeks, 'open'), asked = total(weeks, 'open_asked'), yes = total(weeks, 'open_yes'); return [{ l: 'היה שותף', n: yes, c: 1 }, { l: 'ביקשו, בלי שותף בסוף', n: Math.max(0, asked - yes), c: 2 }, { l: 'אף אחד לא ביקש', n: Math.max(0, all - Math.max(asked, yes)), c: 0 }]; }
-function splitLink() { const l = linked(), g = l.filter((x) => x.garmin_since).length, s = l.filter((x) => !x.garmin_since && x.strava_since).length; return [{ l: 'Garmin', n: g, c: 1 }, { l: 'Strava', n: s, c: 3 }, { l: 'בלי חיבור בשרת', n: inside().length - g - s, c: 0 }]; }
+function splitOpen(weeks) { if (!D.board) return null; const all = total(weeks, 'open'), asked = total(weeks, 'open_asked'), yes = total(weeks, 'open_yes'); return [{ l: 'היה שותף', n: yes, c: 1 }, { l: 'ביקשו, בלי שותף בסוף', n: Math.max(0, asked - yes), c: 5 }, { l: 'אף אחד לא ביקש', n: Math.max(0, all - Math.max(asked, yes)), c: 0 }]; }
+function splitLink() {
+  const l = linked(), all = inside().length, g = l.filter((x) => x.garmin_since).length, s = l.filter((x) => !x.garmin_since && x.strava_since).length, have = D.board ? Math.min(all, D.board.steps.data) : null, a = have === null ? 0 : Math.max(0, have - g - s);
+  return [{ l: 'Garmin', n: g, c: 1 }, { l: 'Apple Health', n: a, c: 5 }, { l: 'Strava', n: s, c: 7 }, { l: have === null ? 'לא ידוע' : 'עוד בלי אימונים', n: all - g - a - s, c: 0 }];
+}
+function splitSent() { const l = D.invites.filter((i) => !i.revoked), n = l.filter((i) => i.used_by).length; return [{ l: 'הביאו אדם', n, c: 1 }, { l: 'עוד לא נוצלו', n: l.length - n, c: 5 }]; }
 function splitCosts() { const l = D.costs.filter((c) => c.status === 'paid').map((c) => ({ l: c.item, n: perMonth(c) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n), few = l.slice(0, 4).map((x, i) => ({ ...x, c: i + 1 })), rest = l.slice(4).reduce((a, x) => a + x.n, 0); return rest ? [...few, { l: 'כל השאר', n: rest, c: 0 }] : few; }
 const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'], PARTS = [['בוקר', '4 עד 11'], ['צהריים', '11 עד 16'], ['ערב', '16 עד 21'], ['לילה', '21 עד 4']];
 const timeOf = (weeks, d, q) => total(weeks, `time:${d}:${q}`);
 function splitHours(weeks) { return D.board ? PARTS.map(([l], q) => ({ l, c: q + 1, n: DAYS.reduce((a, _, d) => a + timeOf(weeks, d, q), 0) })) : null; }
-function drawDays(weeks) { return D.board ? figure({ x: DAYS.map((d) => ({ t: d, tip: d === 'שבת' ? d : `יום ${d}` })), s: PARTS.map(([l], q) => ({ l, c: q + 1, v: DAYS.map((_, d) => timeOf(weeks, d, q)) })), stack: true, unit: 'ריצות', rtl: true }) : wait35; }
+function drawDays(weeks) { return D.board ? figure({ x: DAYS.map((d) => ({ t: d, tip: d === 'שבת' ? d : `יום ${d}` })), s: PARTS.map(([l], q) => ({ l, c: [5, 6, 1, 7][q], v: DAYS.map((_, d) => timeOf(weeks, d, q)) })), stack: true, unit: 'ריצות', rtl: true }) : wait35; }
+/** The days of the week, and under them the parts of the day: of all the days, or of the day that was pressed. The darkest is where most runs are. */
+let dayPick = null;
+function drawWhen(weeks) {
+  if (!D.board) return wait35; const n = DAYS.map((_, d) => PARTS.map((_, q) => timeOf(weeks, d, q))), v = n.map((r) => r.reduce((a, x) => a + x, 0)), most = Math.max(...v), name = (d) => (d === 6 ? 'שבת' : `יום ${DAYS[d]}`), one = most ? dayPick : null;
+  const part = PARTS.map((_, q) => (one === null ? n.reduce((a, r) => a + r[q], 0) : n[one][q])), top = Math.max(...part);
+  return `${most ? '<ul class="fig-key"><li><i class="f1"></i>הכי הרבה ריצות</li></ul>' : ''}${figure({ x: DAYS.map((d, i) => ({ t: d, tip: name(i), ...(most ? { day: i } : {}) })), s: [{ l: 'ריצות', c: 5, v }], shade: v.map((x) => (x === most ? 1 : 5)), unit: 'ריצות', rtl: true, at: one })}
+    ${most ? `<div class="when"><div class="when-top"><b>${one === null ? 'כל הימים' : name(one)}</b>${one === null ? '<span class="mute">לוחצים על יום כדי לראות רק אותו</span>' : '<button class="link" data-all-days>לכל הימים</button>'}</div>${top ? `<ul class="funnel big">${PARTS.map(([l, h], q) => `<li class="${part[q] === top ? 'most' : ''}"><span>${l} <small>${h}</small></span><i><s style="width:${(part[q] / top) * 100}%"></s></i><b class="num">${fmt(part[q])}</b></li>`).join('')}</ul>` : '<p class="calm">אין ריצות ביום הזה.</p>'}</div>` : ''}`;
+}
+function splitPlans() { const p = D.board?.plans; return p ? [{ l: 'מהיומן שבטלפון', n: p.calendar, c: 1 }, { l: 'גם וגם', n: p.both, c: 6 }, { l: 'כותבים באפליקציה', n: p.written, c: 5 }, { l: 'עוד לא קבעו', n: Math.max(0, D.board.people - p.calendar - p.both - p.written), c: 0 }] : null; }
+/** Joined runs by where it began. Only versions that send it are counted, from the first one that did, so an older version does not look like "another way". */
+function manyHome(weeks) {
+  const h = D.events.filter((e) => e.event === 'joined_from_home'), from = h.map((e) => vkey(e.app_version ?? '')).sort()[0], j = h.length ? D.events.filter((e) => e.event === 'joined' && vkey(e.app_version ?? '') >= from) : [];
+  const per = (l) => weeks.map((w) => l.filter((e) => monday(e.day + 'T12:00') === w).length), a = per(h), b = per(j); return [{ l: 'מההמלצה במסך הבית', c: 1, v: a }, { l: 'בדרך אחרת', c: 5, v: b.map((x, i) => Math.max(0, x - a[i])) }];
+}
 function drawTop(weeks) {
   if (!D.board) return wait35; const l = DAYS.flatMap((d, i) => PARTS.map(([p], q) => ({ t: `${i === 6 ? 'שבת' : `יום ${d}`} ב${p}`, n: total(weeks, `time:${i}:${q}`) }))).filter((x) => x.n).sort((a, b) => b.n - a.n).slice(0, 3);
   return l.length ? `<ul class="funnel big">${l.map((x) => meterRow(x.t, x.n, l[0].n)).join('')}</ul>` : '<p class="calm">עוד אין ריצות.</p>';
 }
 function drawTimes(weeks) {
   if (!D.board) return wait35; const n = DAYS.map((_, d) => PARTS.map((_, q) => total(weeks, `time:${d}:${q}`))), most = Math.max(...n.flat()), step = (x) => (x ? Math.max(1, Math.ceil((x / most) * 4)) : 0), peak = most ? n.findIndex((r) => r.includes(most)) : -1;
-  return `<div class="heat" role="table" aria-label="כמה ריצות לפי יום ושעה"><div role="row"><span role="columnheader"></span>${DAYS.map((d) => `<span role="columnheader">${d}</span>`).join('')}</div>${PARTS.map(([l, h], q) => `<div role="row"><span role="rowheader">${l} <small>${h}</small></span>${DAYS.map((d, i) => `<span role="cell"><button class="h${step(n[i][q])}" data-tip="${n[i][q]}|יום ${d}, ${l}">${n[i][q] || ''}</button></span>`).join('')}</div>`).join('')}</div>
-    <p class="mute small">${peak >= 0 ? `הכי הרבה: יום ${DAYS[peak]}, ${PARTS[n[peak].indexOf(most)][0]}. צבע חזק יותר הוא יותר ריצות.` : 'עוד אין ריצות.'}</p>`;
+  return `${most ? '<ul class="fig-key heat-key"><li>פחות ריצות <i class="h1"></i><i class="h2"></i><i class="h3"></i><i class="h4"></i> יותר</li></ul>' : ''}<div class="heat" role="table" aria-label="כמה ריצות לפי יום ושעה"><div role="row"><span role="columnheader"></span>${DAYS.map((d) => `<span role="columnheader">${d}</span>`).join('')}</div>${PARTS.map(([l, h], q) => `<div role="row"><span role="rowheader">${l} <small>${h}</small></span>${DAYS.map((d, i) => `<span role="cell"><button class="h${step(n[i][q])}" data-tip="${n[i][q]}|יום ${d}, ${l}">${n[i][q] || ''}</button></span>`).join('')}</div>`).join('')}</div>
+    <p class="mute small">${peak >= 0 ? `הכי הרבה: יום ${DAYS[peak]}, ${PARTS[n[peak].indexOf(most)][0]}.` : 'עוד אין ריצות.'}</p>`;
 }
 /** Counted on the phone's random number, only for people who agreed to statistics. The app sends "joined" when a request got a yes; "ran_together" only from version 1.1.0. Only yes or no is used here, so the double counting of 1.0.0 does not matter. */
 function returning() {
@@ -514,7 +616,7 @@ function returning() {
 }
 /** With few people a percent misleads, so each phone is one dot. Above 40 it becomes a bar. */
 const dots = (back, of) => (of > 40 ? `<i class="long"><s style="width:${(back / of) * 100}%"></s></i>` : `<span class="dots" aria-hidden="true">${Array.from({ length: of }, (_, i) => `<i class="${i < back ? 'in' : ''}"></i>`).join('')}</span>`);
-const dotRow = (l, r) => `<li><span>${l}</span>${r.of ? dots(r.back, r.of) : '<span class="mute small">עוד לא עבר מספיק זמן</span>'}<b class="num">${r.of ? `${fmt(r.back)} מתוך ${fmt(r.of)}` : ''}</b></li>`;
+const dotRow = (l, r) => `<li><span>${l}</span>${r.of ? `<span class="as-dots k${rate(r.back, r.of)}">${dots(r.back, r.of)}</span>` : '<span class="mute small">עוד לא עבר מספיק זמן</span>'}<b class="num">${r.of ? `${fmt(r.back)} מתוך ${fmt(r.of)}` : ''}</b></li>`;
 const noUse = '<p class="calm">עוד אין נתונים ממי שהסכים לסטטיסטיקה בלי שם.</p>';
 function drawBack() { const r = returning(); return r.n ? `<ul class="dotlist">${r.weeks.filter((x) => [1, 2, 4, 8].includes(x.w)).map((x) => dotRow(`אחרי ${after(x.w)}`, x)).join('')}</ul><p class="mute small">כל נקודה היא טלפון. מלאה: חזר.</p>` : noUse; }
 /** How many go on, week after week. A hollow dot: fewer than five phones have come this far, so it can change a lot. */
@@ -522,23 +624,24 @@ function drawCurve() {
   const r = returning(); if (!r.n) return noUse; const l = [{ w: 0, of: r.n, back: r.n }, ...r.weeks.filter((x) => x.of)], few = l.map((x) => x.of < 5);
   return `${figure({ x: l.map((x) => ({ t: String(x.w), sub: fmt(x.of) })), s: [{ l: '', c: 1, v: l.map((x) => Math.round((x.back / x.of) * 100)) }], look: 'line', pct: true, few, tipOf: (i) => `${fmt(l[i].back)} מתוך ${fmt(l[i].of)}|${l[i].w ? `טלפונים פתחו אחרי ${after(l[i].w)}` : 'הפעם הראשונה'}` })}<p class="mute small">למטה: כמה שבועות עברו מהפעם הראשונה, ומתחת כמה טלפונים כבר הגיעו לשם.${few.some(Boolean) ? ' נקודה ריקה: פחות מ-5 טלפונים, ולכן האחוז יכול להשתנות מהר.' : ''}</p>`;
 }
-function splitLast() { const l = returning().all ?? [], now = Date.parse(today()), n = (a, b) => l.filter((x) => { const d = (now - x.last) / 864e5; return d >= a && d < b; }).length; return [{ l: 'ב-7 הימים האחרונים', n: n(-9, 7), c: 1 }, { l: 'לפני שבוע עד חודש', n: n(7, 30), c: 2 }, { l: 'לפני יותר מחודש', n: n(30, 1e9), c: 0 }]; }
-function manyMix(weeks) { const by = new Map(); for (const e of D.events) if (e.install_id) { const k = monday(e.day + 'T12:00'); by.set(e.install_id, (by.get(e.install_id) ?? new Set()).add(k)); } const l = [...by.values()].map((s) => ({ s, first: [...s].sort()[0] })), n = (w, f) => l.filter((x) => x.s.has(w) && f(x)).length; return [{ l: 'חוזרים', c: 1, v: weeks.map((w) => n(w, (x) => x.first < w)) }, { l: 'חדשים', c: 2, v: weeks.map((w) => n(w, (x) => x.first === w)) }]; }
-function drawMet() { const r = returning(); return r.n ? `<ul class="dotlist wide-l">${dotRow('הצטרפו לריצה של חבר', r.met)}${dotRow('עוד לא', r.alone)}</ul><p class="mute small">מלאה: פתחו את האפליקציה בשבוע האחרון. במעט אנשים ההבדל יכול להיות מקרי.</p>` : noUse; }
+function splitLast() { const l = returning().all ?? [], now = Date.parse(today()), n = (a, b) => l.filter((x) => { const d = (now - x.last) / 864e5; return d >= a && d < b; }).length; return [{ l: 'ב-7 הימים האחרונים', n: n(-9, 7), c: 1 }, { l: 'לפני שבוע עד חודש', n: n(7, 30), c: 5 }, { l: 'לפני יותר מחודש', n: n(30, 1e9), c: 0 }]; }
+function manyMix(weeks) { const by = new Map(); for (const e of D.events) if (e.install_id) { const k = monday(e.day + 'T12:00'); by.set(e.install_id, (by.get(e.install_id) ?? new Set()).add(k)); } const l = [...by.values()].map((s) => ({ s, first: [...s].sort()[0] })), n = (w, f) => l.filter((x) => x.s.has(w) && f(x)).length; return [{ l: 'חוזרים', c: 1, v: weeks.map((w) => n(w, (x) => x.first < w)) }, { l: 'חדשים', c: 5, v: weeks.map((w) => n(w, (x) => x.first === w)) }]; }
+function drawMet() { const r = returning(); return r.n ? `<ul class="fig-key"><li><i class="round"></i>פתחו את האפליקציה בשבוע האחרון</li><li><i class="round hollow"></i>לא פתחו</li></ul><ul class="dotlist wide-l">${dotRow('הצטרפו לריצה של חבר', r.met)}${dotRow('עוד לא', r.alone)}</ul><p class="mute small">במעט אנשים ההבדל יכול להיות מקרי.</p>` : noUse; }
 /** What the numbers say, in words, and where to go because of it. Whole weeks are compared with whole weeks; the week that has not ended stands alone. */
 function drawSays() {
   const g = reached(), out = [], add = (text, key, to) => out.push({ text, key, to });
   if (!inside().length) return '<p class="calm">עוד אין משתמשים. הדשבורד יתמלא לבד כשהראשון ייכנס.</p>';
   const v = series('together', lastWeeks(3));
   if (v) { const d = v[1] - v[0]; add(`בשבוע שעבר ${fmt(v[1])} אנשים רצו ביחד${d ? `, ${fmt(Math.abs(d))} ${d > 0 ? 'יותר' : 'פחות'} מהשבוע שלפניו` : ', כמו בשבוע שלפניו'}. השבוע עד עכשיו: ${fmt(v[2])}. בסך הכול יש ${fmt(g.people)} משתמשים.`); }
-  const s = stuck(); if (s) add(`השלב שכדאי לחזק: ${s.name}. ${fmt(s.got)} מתוך ${fmt(s.of)} הגיעו אליו. ${s.todo}`, 'לראות את הדרך', 'path');
-  const four = lastWeeks(4), open = total(four, 'open'), quiet = open - total(four, 'open_asked'); if (quiet > 0) add(`ב-4 השבועות האחרונים ${fmt(quiet)} מתוך ${fmt(open)} ריצות פתוחות עברו בלי שאף אחד ביקש להצטרף.`, 'מתי רצים', 'path');
+  const s = stuck(); if (s) add(`השלב שכדאי לחזק: ${s.name}. ${s.t} ${s.todo}`, 'לראות את המשפך', 'glance');
+  const four = lastWeeks(4), open = total(four, 'open'), quiet = open - total(four, 'open_asked'); if (quiet > 0) add(`ב-4 השבועות האחרונים ${fmt(quiet)} מתוך ${fmt(open)} ריצות פתוחות עברו בלי שאף אחד ביקש להצטרף.`, 'מתי רצים', 'glance');
   const h = linked().filter((x) => fix(x)).length; if (h) add(`${h === 1 ? 'לאדם אחד' : `ל-${h} אנשים`} החיבור ל-Garmin לא עובד כמו שצריך.`, 'מה לעשות', 'sources');
   return `<div class="says">${out.slice(0, 3).map((x) => `<div><p>${x.text}</p>${x.to ? `<button class="soft" data-go="${x.to}">${x.key}</button>` : ''}</div>`).join('') || '<p class="calm">עוד אין מספיק נתונים.</p>'}</div>`;
 }
 
 // ---------- usage by version ----------
 R.usage = () => {
+  if (!D.events.length && !D.weeks.length && !D.crashes.length) return '<div class="panel empty">עוד אין נתונים. הטבלאות יופיעו כשהמשתמש הראשון יתחיל להשתמש באפליקציה.</div>';
   const s = stats(pick), p = pick === 'all' ? null : prevOf(pick), q = p ? stats(p) : null, has = (k) => (q ? q[k] : null), v = D.versions.find((x) => x.version === pick), d = (now, was, low) => (pick === 'all' ? '' : delta(now, was, low));
   const monthly = D.costs.filter((c) => c.status === 'paid').reduce((a, c) => a + perMonth(c), 0), approved = people().filter((x) => x.status === 'approved').length, cb = comeback(), versions = Object.keys(cb).sort((a, b) => vkey(a).localeCompare(vkey(b)));
   return `${zeroNote()}<div class="grid g6">
@@ -558,7 +661,8 @@ R.usage = () => {
     <p class="mute small">נספר רק מי שהדליק ״סטטיסטיקה בלי שם״. ${people().some((x) => x.usage_ok) ? `כרגע: ${people().filter((x) => x.usage_ok).length} מתוך ${people().length}, בלי מי שעדיין בגרסה 1.0.0.` : 'כמה אנשים הסכימו יופיע כאן מגרסה 1.1.0.'}${D.events.some((e) => e.app_version === '1.0.0') ? ' גרסה 1.0.0 ספרה תכנון, בקשות, הצטרפויות וחיבור יומן יותר מפעם אחת, ולכן המספרים שלה גבוהים מדי. המספרים המדויקים נמצאים בדשבורדים.' : ''}</p>
     <div class="wide"><table><thead><tr><th>פעולה</th><th class="n">${pick === 'all' ? 'סה״כ' : esc(pick)}</th>${p ? `<th class="n">${esc(p)}</th>` : ''}<th class="n">למכשיר</th></tr></thead><tbody>
     ${[...Object.entries(EVENTS), ...Object.entries(EVENTS_NEXT).filter(([k]) => D.events.some((e) => e.event === k))].map(([k, l]) => `<tr><td>${l}</td><td class="n">${fmt(s[k])}</td>${p ? `<td class="n">${mixed(k, p) ? 'לא להשוואה' : fmt(q[k])}</td>` : ''}<td class="n">${fmt(s.perUser(k), 1)}</td></tr>`).join('')}
-    </tbody></table></div></div>`;
+    </tbody></table></div></div>
+  ${activity()}`;
 };
 
 // ---------- progress: the road to the store, stage by stage ----------
@@ -611,32 +715,19 @@ W.progress = () => {
   };
 };
 
-// ---------- pilot: what happens between friends, week by week ----------
+// ---------- the weeks, as a table ----------
 const COLS = [['friendships', 'חברויות חדשות'], ['planned', 'ריצות שתוכננו'], ['asked', 'בקשות להצטרף'], ['joined', 'אישורים'], ['runs_in', 'ריצות שהגיעו מ-Garmin/Strava'], ['shared', 'ריצות שחברים ראו'], ['kudos', 'פרגונים'], ['comments', 'תגובות']];
 const ago = (d) => { if (!d) return '—'; const h = (Date.now() - new Date(d)) / 36e5; return h < 1 ? 'לפני פחות משעה' : h < 48 ? `לפני ${Math.round(h)} שע׳` : `לפני ${Math.round(h / 24)} ימים`; };
-R.pilot = () => {
-  const w = D.weeks.slice(-8), last = w[w.length - 1] ?? {}, prev = w[w.length - 2] ?? null, n = (r, k) => Number(r?.[k] ?? 0);
-  const approved = people().filter((p) => p.status === 'approved').length, active = D.sources.filter((x) => x.last_run && (Date.now() - new Date(x.last_run)) / 864e5 <= 7).length;
-  if (!w.length) return `${hero()}${zeroNote()}<div class="grid g4">${kpi('משתתפים מאושרים', '0')}${kpi('רצו השבוע', '0')}${kpi('ריצות שתוכננו השבוע', '0')}${kpi('הצטרפויות השבוע', '0')}</div><div class="section panel empty">כאן יופיע כל שבוע בשורה, מהרגע שייכנס המשתמש הראשון.</div>`;
-  const max = Math.max(1, ...w.map((r) => n(r, 'shared') + n(r, 'planned')));
-  return `
-  ${hero()}
-  <div class="grid g4">
-    ${kpi('משתתפים מאושרים', fmt(approved), `<div class="delta flat">יעד: 10 עד 20</div>`)}
-    ${kpi('רצו השבוע (ריצה מהשעון)', fmt(active), `<div class="delta flat">מתוך ${fmt(D.sources.length)} עם חשבון</div>`)}
-    ${kpi('ריצות שתוכננו השבוע', fmt(n(last, 'planned')), prev ? delta(n(last, 'planned'), n(prev, 'planned')).replace(/מול .*?</, 'מול שבוע שעבר<') : '')}
-    ${kpi('הצטרפויות השבוע', fmt(n(last, 'joined')), prev ? delta(n(last, 'joined'), n(prev, 'joined')).replace(/מול .*?</, 'מול שבוע שעבר<') : '')}
-  </div>
-  <div class="section panel"><h2>שבוע אחרי שבוע</h2>
+/** The weeks as a table. The same numbers are drawn on the dashboards. */
+const activity = () => {
+  const w = D.weeks.slice(-8), n = (r, k) => Number(r?.[k] ?? 0), active = linked().filter((x) => x.last_run && (Date.now() - new Date(x.last_run)) / 864e5 <= 7).length;
+  if (!w.length) return '';
+  return `<div class="section panel"><h2>הפעילות בכל שבוע</h2><p class="mute small">ב-7 הימים האחרונים הגיע אימון מהשעון של ${fmt(active)} מתוך ${fmt(inside().length)} משתמשים.</p>
     <div class="wide"><table><thead><tr><th>שבוע מ-</th>${COLS.map(([, l]) => `<th class="n">${l}</th>`).join('')}</tr></thead><tbody>
     ${[...w].reverse().map((r) => `<tr><td>${day(r.week)}</td>${COLS.map(([k]) => `<td class="n">${fmt(n(r, k))}</td>`).join('')}</tr>`).join('')}
     </tbody></table></div>
     <p class="mute small">ספירות בלבד, בלי שמות. ״ריצות שחברים ראו״ סופר כל ריצה שעלתה לשרת כדי שחבר יראה אותה; היא נמחקת אחרי 14 יום.</p>
-  </div>
-  ${anonPanel()}
-  <div class="section panel"><h2>פעילות בין חברים</h2><div class="bars" role="img" aria-label="ריצות שתוכננו וריצות שחברים ראו, לפי שבוע">
-    ${w.map((r) => `<div class="bar-col"><div class="col-bar" style="height:${Math.round(((n(r, 'shared') + n(r, 'planned')) / max) * 100)}%" title="${day(r.week)}: ${n(r, 'planned')} תוכננו, ${n(r, 'shared')} נראו"></div><span class="small mute">${day(r.week).slice(0, -3)}</span></div>`).join('')}
-  </div></div>`;
+  </div>${anonPanel()}`;
 };
 
 // The anonymous weeks (migration 008): a random id per person on the server, no name, no route. Here only totals per week.
@@ -683,7 +774,7 @@ R.sources = () => {
       <td>${x.garmin_history ? `${day(x.garmin_history)} <span class="mute small">${esc(x.garmin_codes ?? '')}</span>` : '—'}</td><td class="n">${fmt(Number(x.runs_garmin))}</td>
       ${st ? `<td>${x.strava_since ? `<span class="pill p-ok">מחובר</span> <span class="mute small">${ago(x.strava_push)}</span>` : '<span class="pill p-mute">לא</span>'}</td><td class="n">${fmt(Number(x.runs_strava))}</td>` : ''}<td>${x.last_run ? day(x.last_run) : '—'}</td></tr>`; }).join('')}
     </tbody></table></div>` : '<div class="empty">אין עדיין נתונים</div>'}
-    <p class="mute small">״היסטוריה״: מתי ביקשנו מ-Garmin שנתיים אחורה, ומה ענתה בכל צעד (202 = התקבל, 409 = כבר בוקש, 401/403 = אין הרשאה).</p>
+    ${list.length ? '<p class="mute small">״היסטוריה״: מתי ביקשנו מ-Garmin שנתיים אחורה, ומה ענתה בכל צעד (202 = התקבל, 409 = כבר בוקש, 401/403 = אין הרשאה).</p>' : ''}
   </div>`;
 };
 
@@ -705,11 +796,12 @@ R.invites = () => {
     <div class="panel"><h2>מי הזמין את מי</h2>${roots.length ? `<ul class="tree">${roots.map((p) => node(p.id, 0, seen)).join('')}</ul>` : '<div class="empty">עוד אין הזמנות שנוצלו</div>'}</div>
     <div class="panel"><h2>הזמנות פתוחות</h2>${open.length ? `<div class="wide"><table><thead><tr><th>מזמין</th><th>נוצרה</th><th>קוד</th></tr></thead><tbody>${open.map((i) => `<tr><td>${esc(i.inviter_name || '—')}</td><td>${day(i.created_at)}</td><td class="mute small">${esc(String(i.code).slice(0, 2))}••••</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">אין</div>'}
     <p class="mute small">הקוד מוסתר: רק מי שקיבל אותו צריך לראות אותו.</p></div>
-  </div>`;
+  </div>
+  <h2 class="section">עוזבים</h2>${leavers()}`;
 };
 
 // ---------- accounts being deleted ----------
-R.leaving = () => D.leaving.length ? `
+const leavers = () => D.leaving.length ? `
   <div class="panel"><div class="wide"><table><thead><tr><th>שם</th><th>ביקש מחיקה</th><th>יימחק ב-</th><th class="n">ימים שנשארו</th></tr></thead><tbody>
   ${D.leaving.map((x) => { const left = Math.max(0, Math.ceil((new Date(x.leave_after) - Date.now()) / 864e5)); return `<tr><td>${esc(x.name || '—')}</td><td>${day(new Date(new Date(x.leave_after) - 30 * 864e5))}</td><td>${day(x.leave_after)}</td><td class="n">${left}</td></tr>`; }).join('')}
   </tbody></table></div>
@@ -866,7 +958,7 @@ R.people = () => {
   const row = (p) => { const x = src.get(p.id), [c, l] = x ? health(x) : ['p-mute', 'לא מחובר'], n = D.reports.filter((y) => y.about === p.id).length;
     return `<tr data-p="${p.id}"><td><b>${esc(p.name || 'בלי שם')}</b>${n ? ` <span class="pill p-org">${n === 1 ? 'דיווח אחד' : `${n} דיווחים`}</span>` : ''}</td><td class="mute">${day(p.created_at)}</td><td><span class="pill ${c}">${l}</span></td><td class="mute">${x?.last_run ? day(x.last_run) : 'עוד לא'}</td><td class="n"><button class="quiet js-block">לחסום</button></td></tr>`; };
   return `
-  ${wait.length ? `<div class="panel"><h2>מחכים לאישור שלך</h2><div class="wide"><table><tbody>${wait.map((p) => `<tr data-p="${p.id}"><td><b>${esc(p.name || 'בלי שם')}</b></td><td class="mute">נרשם ${ago(p.created_at)}</td><td class="n"><button class="primary js-yes">לאשר</button> <button class="quiet js-later">לא לספור</button> <button class="quiet js-no">לדחות</button></td></tr>`).join('')}</tbody></table></div><p class="mute small">״לא לספור״ מתאים לחשבון ניסיון שלך: הוא יורד מהרשימה ומכל המספרים, ואפשר להחזיר.</p></div>` : ''}
+  ${wait.length ? `<div class="panel"><h2 class="due">מחכים לאישור שלך</h2><div class="wide"><table><tbody>${wait.map((p) => `<tr data-p="${p.id}"><td><b>${esc(p.name || 'בלי שם')}</b></td><td class="mute">נרשם ${ago(p.created_at)}</td><td class="n"><button class="primary js-yes">לאשר</button> <button class="quiet js-later">לא לספור</button> <button class="quiet js-no">לדחות</button></td></tr>`).join('')}</tbody></table></div><p class="mute small">״לא לספור״ מתאים לחשבון ניסיון שלך: הוא יורד מהרשימה ומכל המספרים, ואפשר להחזיר.</p></div>` : ''}
   <div class="${wait.length ? 'section ' : ''}panel"><h2>בפנים (${inside.length})</h2>${inside.length ? `<div class="wide"><table><thead><tr><th>שם</th><th>הצטרף</th><th>Garmin</th><th>ריצה אחרונה שהגיעה</th><th></th></tr></thead><tbody>${inside.map(row).join('')}</tbody></table></div>` : '<div class="empty">עוד אין משתמשים. כאן תופיע שורה לכל אדם.</div>'}</div>
   ${out.length ? `<div class="section panel"><h2>חסומים ונדחים (${out.length})</h2><div class="wide"><table><tbody>${out.map((p) => `<tr data-p="${p.id}"><td><b>${esc(p.name || 'בלי שם')}</b></td><td><span class="pill p-bad">${STATE[p.status][1]}</span></td><td class="n"><button class="quiet js-yes">להחזיר</button></td></tr>`).join('')}</tbody></table></div></div>` : ''}
   ${later.length ? `<details class="section panel fold"><summary><span>לא נספרים (${later.length})</span></summary><div class="wide"><table><tbody>${later.map((p) => `<tr data-p="${p.id}"><td>${esc(p.name || 'בלי שם')}</td><td class="mute">נרשם ${day(p.created_at)}</td><td><span class="pill ${STATE[p.status][0]}">${STATE[p.status][1]}</span></td><td class="n"><button class="quiet js-again">להחזיר לספירה</button></td></tr>`).join('')}</tbody></table></div></details>` : ''}`;
