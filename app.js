@@ -41,11 +41,14 @@ async function begin() {
   const { data } = await sb.auth.getSession();
   if (!data.session) return gate('');
   const { data: p, error } = await sb.from('profiles').select('is_owner').eq('id', data.session.user.id).maybeSingle();
-  if (error || !p?.is_owner) { const mail = data.session.user.email ?? ''; await sb.auth.signOut(); return gate(`נכנסת עם ${mail}, והוא לא הבעלים של Strive. צריך להיכנס עם חשבון Google של בעל הפרויקט.`); }
+  if (error) return offline(); // not reached is not "not the owner": nobody is signed out, and nothing opens
+  if (!p?.is_owner) { const mail = data.session.user.email ?? ''; await sb.auth.signOut(); return gate(`נכנסת עם ${mail}, והוא לא הבעלים של Strive. צריך להיכנס עם חשבון Google של בעל הפרויקט.`); }
   me = data.session.user; $('#gate').hidden = true;
   if (!(await locked())) return;
   await enter();
 }
+/** The server did not answer. The page stays closed and empty until it is loaded again. */
+function offline() { gate('השרת לא ענה, ולכן הניהול לא נפתח. כדאי לבדוק את החיבור לאינטרנט ולטעון את הדף שוב.'); }
 async function enter() { $('#who').textContent = me.email ?? ''; await load(); $('#app').hidden = false; show(view); }
 
 // ---------- Touch ID on the Mac, Face ID on the iPhone (a passkey kept on this device) ----------
@@ -95,7 +98,7 @@ $('#signin').onclick = async () => {
   if (error) $('#gate-msg').textContent = 'הכניסה לא נפתחה. אפשר לנסות שוב.';
 };
 $('#signout').onclick = async () => { await sb.auth.signOut(); store.set('strive.view', ''); gate(''); };
-$('#refresh').onclick = async () => { await load(); show(view); toast('עודכן'); };
+$('#refresh').onclick = async () => { const ok = await load(); show(view); toast(ok ? 'עודכן' : 'חלק מהנתונים לא נטענו'); };
 setInterval(async () => { if (isOpen && !document.hidden && !$('#app').hidden && view === 'overview') { await load(); if (isOpen && view === 'overview') show(view); } }, 5 * 60 * 1000);
 document.querySelectorAll('.nav').forEach((b) => (b.onclick = () => { show(AREA[b.dataset.area]?.[0] ?? b.dataset.area); scrollTo(0, 0); }));
 
@@ -129,8 +132,9 @@ async function load() {
   realOnly();
   const wait = pending().length; badge(wait + openReports().length);
   $('#stale').hidden = !failed; $('#stale').textContent = failed ? 'חלק מהנתונים לא נטענו. אפשר ללחוץ על רענון.' : '';
-  $('#read-at').textContent = `עודכן ${new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}`;
+  if (!failed) $('#read-at').textContent = `עודכן ${new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}`;
   if (pick !== 'all' && !versions.some((v) => v.version === pick)) pick = 'all';
+  return !failed;
 }
 
 // ---------- live: only real people are counted ----------
@@ -265,7 +269,7 @@ function summary() {
   if (n) {
     const [, open, now] = series('planned', two), [, joined] = series('joined', two);
     add('ריצות', `${open ? `בשבוע שעבר ${open === 1 ? 'נפתחה ריצה אחת' : `נפתחו ${fmt(open)} ריצות`} לחברים, ${joined ? `והיו בו ${say(joined, 'הצטרפות אחת', 'הצטרפויות')}` : 'ואף אחד לא הצטרף'}.` : 'בשבוע שעבר לא נפתחו ריצות לחברים.'} ${now ? `השבוע עד עכשיו: ${fmt(now)}.` : 'השבוע עוד לא נפתחה ריצה.'}`, 'glance');
-    const b = answer('back'); add('חוזרים', returning().n ? `${b.t}.` : 'עוד אין נתונים ממי שהסכים לסטטיסטיקה.', 'glance');
+    const b = answer('back'); add('חוזרים', returning().n ? `${b.t}.` : 'עוד אין נתונים מהטלפונים.', 'glance');
     const s = D.board ? stuck() : null; if (s) add('כדאי לחזק', `${s.name}. ${s.t} ${s.todo}`, 'glance');
   }
   const c = D.crashes.filter((x) => fresh(x.created_at)).length, o = openReports().length, h = linked().filter((x) => fix(x)).length;
@@ -304,7 +308,8 @@ const fromWeeks = (k) => (weeks) => weeks.map((w) => Number(D.weeks.find((r) => 
 const fromAnon = (f) => (weeks) => weeks.map((w) => { const r = D.anon.find((x) => String(x.week).slice(0, 10) === w); return r ? Number(f(r)) : 0; });
 const inside = () => people().filter((p) => p.status === 'approved' && !D.leaving.some((x) => x.id === p.id)), linked = () => { const ids = new Set(inside().map((p) => p.id)); return D.sources.filter((x) => ids.has(x.id)); };
 const monthly = () => D.costs.filter((c) => c.status === 'paid').reduce((a, c) => a + perMonth(c), 0);
-const CONSENT = 'נספר רק ממי שהסכים לסטטיסטיקה בלי שם.', WEEKS_OF = 'נספר בלי שמות, ולכן גם האימונים שלך יכולים להיות בפנים. נספר רק מי שהסכים לסטטיסטיקה, וזה אפשרי מגרסה 1.1.0.';
+// Statistics without a name are on from the start, from 1.1.0 (Alon, 27.12.2026); the weekly totals of workouts also need the separate yes to health data. Turning off either one takes the person's earlier weeks out too (036, 041).
+const CONSENT = 'נספרים רק טלפונים שבהם ״סטטיסטיקה בלי שם״ דולקת. היא דולקת מההתחלה, ואפשר לכבות אותה.', WEEKS_OF = 'נספר בלי שמות, ולכן גם האימונים שלך יכולים להיות בפנים. נספר רק מי שהסטטיסטיקה דולקת אצלו וגם אישר שימוש במידע בריאותי. מי שמכבה או מבטל יורד גם מהשבועות הקודמים, ולכן מספר ישן יכול לרדת. מגרסה 1.1.0.';
 
 /** Every number that can stand on a dashboard. `weeks`: a number for each week. `now`: one number, true at this moment. `draw`: a view of its own.
  * `split`: one whole and its parts, for a pie. `many`: a few numbers for each week in one chart; `stack` when together they make one whole. `unit`: what is counted, written above the axis.
@@ -328,7 +333,7 @@ const PARTS_OF = {
   steps: { g: 'אנשים', l: 'איפה נתקעים', how: 'כל אדם נספר פעם אחת, לפי השלב הכי רחוק שהגיע אליו אי פעם. מי שהגיע לשלב נספר גם בכל השלבים שלפניו. האחוז: כמה מהשלב הקודם המשיכו. ״קבעו ריצה״: פתחו ריצה, ביקשו להצטרף לריצה של חבר, או אמרו כן להזמנה.', draw: drawSteps, size: 2, still: true },
   in: { g: 'אנשים', l: 'משתמשים', how: 'כל מי שבפנים, בלי החשבון שלך, בלי חשבון הבדיקה של Apple ובלי מי שסימנת ״לא לספור״.', now: () => inside().length, note: () => (pending().length ? `ועוד ${pending().length} מחכים` : 'נכון לעכשיו'), to: 'people' },
   grow: { g: 'אנשים', l: 'משתמשים לאורך זמן', how: 'כמה משתמשים היו בסוף כל שבוע, לפי היום שבו נכנסו. נספר רק מי שנמצא היום: מי שמחק חשבון או נחסם יורד גם מהשבועות הקודמים.', weeks: (w) => { const c = inside().map((p) => monday(p.approved_at ?? p.created_at)); return w.map((x) => c.filter((y) => y <= x).length); }, level: true, look: 'line', unit: 'אנשים', size: 2 },
-  link: { g: 'אנשים', l: 'מאיפה מגיעים האימונים', how: 'כל משתמש נספר פעם אחת. מי שמחובר גם ל-Garmin וגם ל-Strava נספר ב-Garmin. Apple Health: כמה טלפונים דיווחו שחיברו, רק ממי שהסכים לסטטיסטיקה. הריצות עצמן מ-Apple Health לא נספרות באף מספר כאן, לפי הכללים של Apple, ולכן ״לא ידוע״ יכול להיות גם מי שמחובר ל-Apple Health ולא הסכים לסטטיסטיקה.', split: splitLink, look: 'pie', unit: 'אנשים', size: 1, still: true },
+  link: { g: 'אנשים', l: 'מאיפה מגיעים האימונים', how: 'כל משתמש נספר פעם אחת. מי שמחובר גם ל-Garmin וגם ל-Strava נספר ב-Garmin. Apple Health: כמה טלפונים דיווחו שחיברו, רק כשהסטטיסטיקה דולקת. הריצות עצמן מ-Apple Health לא נספרות באף מספר כאן, לפי הכללים של Apple, ולכן ״לא ידוע״ יכול להיות גם מי שמחובר ל-Apple Health וכיבה את הסטטיסטיקה.', split: splitLink, look: 'pie', unit: 'אנשים', size: 1, still: true },
   fresh: { g: 'אנשים', unit: 'אנשים', l: 'הצטרפו', how: 'אנשים שנכנסו השבוע.', weeks: perWeek(inside, (p) => p.approved_at ?? p.created_at), sum: true },
   friends: { g: 'אנשים', unit: 'חברויות', l: 'חברויות חדשות', how: 'חברויות שאושרו, לפי השבוע שבו נשלחה הבקשה.', weeks: fromWeeks('friendships'), sum: true },
   invites: { g: 'אנשים', l: 'הזמנות שנוצלו', how: 'כמה הזמנות הביאו אדם לאפליקציה, מתוך כל ההזמנות שנוצרו ולא בוטלו. רק קודים של גרסה 1.0.0: קישור חברות אישי לא נספר כאן.', now: () => D.invites.filter((i) => i.used_by).length, note: () => `מתוך ${D.invites.filter((i) => !i.revoked).length}`, to: 'invites' },
@@ -338,7 +343,7 @@ const PARTS_OF = {
   mix: { g: 'חזרה', l: 'טלפונים פעילים, חדשים וחוזרים', how: `טלפונים שפתחו את האפליקציה בכל שבוע. חדש: זה השבוע הראשון שלו. חוזר: כבר פתח בשבוע קודם. ${CONSENT}`, many: manyMix, stack: true, look: 'cols', unit: 'טלפונים', size: 2 },
   back: { g: 'חזרה', l: 'כמה חזרו', how: `כל נקודה היא טלפון. נקודה מלאה: פתחו את האפליקציה באותו שבוע מאז הפעם הראשונה. נספר רק מי שעבר לו מספיק זמן. ${CONSENT}`, draw: drawBack, size: 2, still: true },
   met: { g: 'חזרה', l: 'עם חבר חוזרים יותר?', how: `״הצטרפו״: קיבלו כן לבקשה להצטרף לריצה של חבר. מגרסה 1.1.0 נספר גם מי שסימן שרץ עם מישהו, גם אם כתב את השם ביד. נקודה מלאה: פתחו את האפליקציה ב-7 הימים האחרונים. נספרים טלפונים שהתחילו לפני שבועיים ויותר. זה קשר ולא הוכחה. ${CONSENT}`, draw: drawMet, size: 2, still: true },
-  active: { g: 'חזרה', unit: 'טלפונים', l: 'טלפונים פעילים', how: `כמה טלפונים שונים פתחו את האפליקציה השבוע. ${CONSENT} גם הטלפון שלך נספר אם הסכמת, כי המספר אנונימי.`, weeks: (w) => { const by = new Map(); for (const e of D.events) if (e.install_id) { const k = monday(e.day + 'T12:00'); by.set(k, (by.get(k) ?? new Set()).add(e.install_id)); } return w.map((x) => by.get(x)?.size ?? 0); } },
+  active: { g: 'חזרה', unit: 'טלפונים', l: 'טלפונים פעילים', how: `כמה טלפונים שונים פתחו את האפליקציה השבוע. ${CONSENT} גם הטלפון שלך נספר אם היא דולקת בו, כי המספר אנונימי.`, weeks: (w) => { const by = new Map(); for (const e of D.events) if (e.install_id) { const k = monday(e.day + 'T12:00'); by.set(k, (by.get(k) ?? new Set()).add(e.install_id)); } return w.map((x) => by.get(x)?.size ?? 0); } },
   kudos: { g: 'קהילה', unit: 'פרגונים', l: 'פרגונים', how: 'פרגונים שנתנו השבוע לריצה של חבר.', weeks: fromWeeks('kudos'), sum: true },
   comments: { g: 'קהילה', unit: 'תגובות', l: 'תגובות', how: 'תגובות שנכתבו השבוע. רק הכמות, לא התוכן.', weeks: fromWeeks('comments'), sum: true },
   shared: { g: 'קהילה', unit: 'אימונים', l: 'אימונים שחברים רואים', how: 'אימונים שהסתיימו השבוע והאדם בחר להראות לחברים. אימונים מ-Strava לא יכולים להופיע לחברים. ריצות מ-Apple Health לא נספרות, לפי הכללים של Apple.', weeks: fromWeeks('shared'), sum: true },
@@ -573,7 +578,7 @@ const meterRow = (l, n, all, hot) => `<li class="${hot ? 'hot' : ''}"><span>${l}
 function drawSteps() { const f = way(), g = reached(), s = stuck(); return f ? drawFunnel(f) : g ? `<ul class="funnel big">${STEPS.map(([k, l]) => meterRow(l, g[k], g.people, s?.key === k)).join('')}</ul>` : wait35; }
 const total = (weeks, what) => weeks.reduce((a, w) => a + count(w, what), 0);
 function splitOpen(weeks) { if (!D.board) return null; const all = total(weeks, 'open'), asked = total(weeks, 'open_asked'), yes = total(weeks, 'open_yes'); return [{ l: 'היה שותף', n: yes, c: 1 }, { l: 'ביקשו, בלי שותף בסוף', n: Math.max(0, asked - yes), c: 5 }, { l: 'אף אחד לא ביקש', n: Math.max(0, all - Math.max(asked, yes)), c: 0 }]; }
-/** Garmin and Strava from the links. Apple Health: runs that came from it are never counted (Apple's rule, migration 040), so it is the phones that said they connected it, only from people who agreed to statistics. Someone with runs and no link brought a file, or disconnected the watch. */
+/** Garmin and Strava from the links. Apple Health: runs that came from it are never counted (Apple's rule, migration 040), so it is the phones that said they connected it, only while statistics are on. Someone with runs and no link brought a file, or disconnected the watch. */
 function splitLink() {
   const l = linked(), all = inside().length, g = l.filter((x) => x.garmin_since).length, s = l.filter((x) => !x.garmin_since && x.strava_since).length, have = D.board ? Math.min(all, D.board.steps.data) : null, of = (e) => new Set(D.events.filter((x) => x.event === e && x.install_id).map((x) => x.install_id)), watch = of('connected_garmin');
   const file = have === null ? 0 : Math.max(0, have - g - s), a = Math.min(all - g - s - file, [...of('connected_health')].filter((x) => !watch.has(x)).length);
@@ -608,7 +613,7 @@ function drawTimes(weeks) {
   return `${most ? '<ul class="fig-key heat-key"><li>פחות ריצות <i class="h1"></i><i class="h2"></i><i class="h3"></i><i class="h4"></i> יותר</li></ul>' : ''}<div class="heat" role="table" aria-label="כמה ריצות לפי יום ושעה"><div role="row"><span role="columnheader"></span>${DAYS.map((d) => `<span role="columnheader">${d}</span>`).join('')}</div>${PARTS.map(([l, h], q) => `<div role="row"><span role="rowheader">${l} <small>${h}</small></span>${DAYS.map((d, i) => `<span role="cell"><button class="h${step(n[i][q])}" data-tip="${n[i][q]}|יום ${d}, ${l}">${n[i][q] || ''}</button></span>`).join('')}</div>`).join('')}</div>
     <p class="mute small">${peak >= 0 ? `הכי הרבה: יום ${DAYS[peak]}, ${PARTS[n[peak].indexOf(most)][0]}.` : 'עוד אין ריצות.'}</p>`;
 }
-/** Counted on the phone's random number, only for people who agreed to statistics. The app sends "joined" when a request got a yes; "ran_together" only from version 1.1.0. Only yes or no is used here, so the double counting of 1.0.0 does not matter. */
+/** Counted on the phone's random number, only while statistics are on. The app sends "joined" when a request got a yes; "ran_together" only from version 1.1.0. Only yes or no is used here, so the double counting of 1.0.0 does not matter. */
 function returning() {
   const by = new Map(); for (const e of D.events) if (e.install_id) { const x = by.get(e.install_id) ?? { days: [], met: false }; if (e.event === 'opened') x.days.push(Date.parse(e.day)); x.met ||= e.event === 'joined' || e.event === 'ran_together'; by.set(e.install_id, x); }
   const now = Date.parse(today()), W7 = 7 * 864e5, all = [...by.values()].filter((x) => x.days.length).map((x) => ({ ...x, first: Math.min(...x.days), last: Math.max(...x.days) }));
@@ -619,7 +624,7 @@ function returning() {
 /** With few people a percent misleads, so each phone is one dot. Above 40 it becomes a bar. */
 const dots = (back, of) => (of > 40 ? `<i class="long"><s style="width:${(back / of) * 100}%"></s></i>` : `<span class="dots" aria-hidden="true">${Array.from({ length: of }, (_, i) => `<i class="${i < back ? 'in' : ''}"></i>`).join('')}</span>`);
 const dotRow = (l, r) => `<li><span>${l}</span>${r.of ? `<span class="as-dots k${rate(r.back, r.of)}">${dots(r.back, r.of)}</span>` : '<span class="mute small">עוד לא עבר מספיק זמן</span>'}<b class="num">${r.of ? `${fmt(r.back)} מתוך ${fmt(r.of)}` : ''}</b></li>`;
-const noUse = '<p class="calm">עוד אין נתונים ממי שהסכים לסטטיסטיקה בלי שם.</p>';
+const noUse = '<p class="calm">עוד אין נתונים. הם מגיעים מטלפונים שבהם ״סטטיסטיקה בלי שם״ דולקת.</p>';
 function drawBack() { const r = returning(); return r.n ? `<ul class="dotlist">${r.weeks.filter((x) => [1, 2, 4, 8].includes(x.w)).map((x) => dotRow(`אחרי ${after(x.w)}`, x)).join('')}</ul><p class="mute small">כל נקודה היא טלפון. מלאה: חזר.</p>` : noUse; }
 /** How many go on, week after week. A hollow dot: fewer than five phones have come this far, so it can change a lot. */
 function drawCurve() {
@@ -660,7 +665,7 @@ R.usage = () => {
     ${versions.map((x) => { const r = cb[x]; return `<tr><td>${esc(x)}</td><td class="n">${r.n}</td>${['d1', 'd7', 'd30'].map((k) => `<td class="n">${r[k][1] ? `${r[k][0]} מתוך ${r[k][1]}` : '—'}</td>`).join('')}</tr>`; }).join('')}</tbody></table></div>
     <p class="mute small">נספר רק מכשיר שעבר מספיק זמן מאז הפעם הראשונה. המספר אנונימי ולא קשור לחשבון.</p>` : '<div class="empty">עוד אין נתונים</div>'}</div>
   <div class="section panel"><h2>כל הפעולות ${pick === 'all' ? '' : `בגרסה ${esc(pick)}`}</h2>
-    <p class="mute small">נספר רק מי שהדליק ״סטטיסטיקה בלי שם״. ${people().some((x) => x.usage_ok) ? `כרגע: ${people().filter((x) => x.usage_ok).length} מתוך ${people().length}, בלי מי שעדיין בגרסה 1.0.0.` : 'כמה אנשים הסכימו יופיע כאן מגרסה 1.1.0.'}${D.events.some((e) => e.app_version === '1.0.0') ? ' גרסה 1.0.0 ספרה תכנון, בקשות, הצטרפויות וחיבור יומן יותר מפעם אחת, ולכן המספרים שלה גבוהים מדי. המספרים המדויקים נמצאים בדשבורדים.' : ''}</p>
+    <p class="mute small">נספרים רק טלפונים שבהם ״סטטיסטיקה בלי שם״ דולקת. ${people().some((x) => x.usage_ok) ? `כרגע היא דולקת אצל ${people().filter((x) => x.usage_ok).length} מתוך ${people().length} אנשים. מי שעדיין בגרסה 1.0.0 נראה כאן ככבוי.` : 'אצל כמה אנשים היא דולקת יופיע כאן מגרסה 1.1.0.'}${D.events.some((e) => e.app_version === '1.0.0') ? ' גרסה 1.0.0 ספרה תכנון, בקשות, הצטרפויות וחיבור יומן יותר מפעם אחת, ולכן המספרים שלה גבוהים מדי. המספרים המדויקים נמצאים בדשבורדים.' : ''}</p>
     <div class="wide"><table><thead><tr><th>פעולה</th><th class="n">${pick === 'all' ? 'סה״כ' : esc(pick)}</th>${p ? `<th class="n">${esc(p)}</th>` : ''}<th class="n">למכשיר</th></tr></thead><tbody>
     ${[...Object.entries(EVENTS), ...Object.entries(EVENTS_NEXT).filter(([k]) => D.events.some((e) => e.event === k))].map(([k, l]) => `<tr><td>${l}</td><td class="n">${fmt(s[k])}</td>${p ? `<td class="n">${mixed(k, p) ? 'לא להשוואה' : fmt(q[k])}</td>` : ''}<td class="n">${fmt(s.perUser(k), 1)}</td></tr>`).join('')}
     </tbody></table></div></div>
@@ -735,13 +740,13 @@ const activity = () => {
 // The anonymous weeks (migration 008): a random id per person on the server, no name, no route. Here only totals per week.
 const anonPanel = () => {
   const a = D.anon.slice(0, 12), n = (r, k) => Number(r?.[k] ?? 0);
-  if (!a.length) return '<div class="section panel"><h2>המאגר האנונימי</h2><p class="mute">עוד אין שבועות. כל טלפון שולח את השבועות שלו, והשרת שומר עותק בלי שם.</p></div>';
+  if (!a.length) return '<div class="section panel"><h2>המאגר האנונימי</h2><p class="mute">עוד אין שבועות. נשלחים רק שבועות של מי שהסטטיסטיקה בלי שם דולקת אצלו וגם אישר שימוש במידע בריאותי.</p></div>';
   const share = (r) => { const all = n(r, 'alone') + n(r, 'together'); return all ? `${Math.round((n(r, 'together') / all) * 100)}%` : '—'; };
   return `<div class="section panel"><h2>המאגר האנונימי: שבוע אחרי שבוע</h2>
     <div class="wide"><table><thead><tr><th>שבוע מ-</th><th class="n">אנשים</th><th class="n">אימונים</th><th class="n">אימונים לאדם</th><th class="n">ק״מ</th><th class="n">דקות</th><th class="n">עם חברים</th></tr></thead><tbody>
     ${a.map((r) => `<tr><td>${day(r.week)}</td><td class="n">${fmt(n(r, 'people'))}</td><td class="n">${fmt(n(r, 'workouts'))}</td><td class="n">${n(r, 'people') ? (n(r, 'workouts') / n(r, 'people')).toFixed(1) : '—'}</td><td class="n">${fmt(Math.round(n(r, 'km')))}</td><td class="n">${fmt(n(r, 'minutes'))}</td><td class="n">${share(r)}</td></tr>`).join('')}
     </tbody></table></div>
-    <p class="mute small">בלי שמות ובלי מסלולים. כשחשבון נמחק, הקשר בין המספר האקראי לאדם נמחק איתו, והשבועות נשארים אנונימיים.</p></div>`;
+    <p class="mute small">בלי שמות ובלי מסלולים. מי שמכבה את הסטטיסטיקה או מבטל את האישור למידע בריאותי, השבועות שלו נמחקים מכאן. כשחשבון נמחק, הקשר בין המספר האקראי לאדם נמחק איתו, והשבועות נשארים אנונימיים.</p></div>`;
 };
 
 // ---------- sources: Garmin and Strava health per person ----------
