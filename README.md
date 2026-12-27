@@ -1,2 +1,22 @@
-# strive-manage
-Strive management app (owner sign-in only)
+# Strive ניהול — the management app (separate from Strive)
+- Online: https://alonb823.github.io/strive-manage/ (GitHub repo alonb823/strive-manage, Pages from main). Sign in with the owner's Google account; no data without it.
+- Mac: the "Strive ניהול" icon on the Desktop opens it in its own Chrome window (mac-launcher.applescript).
+- It is made for the computer. On a phone it is only a web page: open the address in Safari (Share → Add to Home Screen puts a shortcut).
+- Icon: the S of Strive Together (`5-Marketing/logo-ideas/final-logo-s.svg`) on dark green, with a small chart in the corner so the two apps are told apart.
+- To update: change the files here, then upload them again to the repo (GitHub → Add file → Upload files).
+- Data: Supabase tables app_versions, tasks, usage_events, profiles, project_costs, crash_reports, reports. Owner-only by row rules.
+- Live since 22.12.2026: the trial accounts were deleted (supabase/reset-2026-12-22.sql). Every person who signs up is counted, except the owner. Usage from versions marked as a test is not counted.
+- Five areas since 27.12.2026: Today, People (list, reports, Apple's reviewer, invitations, leaving), Numbers, Work (progress, tasks, ideas, versions), System.
+- Reports say who was reported and by whom, and the person can be blocked there. "Not counted" (table owner_later) keeps the owner's own second account out of every number.
+- Numbers opens with three dashboards, one question each: `glance` (do more people run together), `path` (where people stop, and when they plan), `back` (who comes back). Counts stand beside every percent, because there are few people, and the week that has not ended is never compared with a whole one. The older tables stay beside them.
+- Each dashboard can be edited: add, remove, move, resize, change the look, set a weekly goal. The list of parts is `PARTS_OF` in app.js; to add a number, add one entry there. The choice is kept in this browser and in the table owner_settings (035), so the phone and the computer show the same.
+- Each dashboard opens with its answer in one line (`answer` in app.js), then up to three numbers and the charts that explain it. `figure()` draws every chart with an axis (columns, columns of parts, lines) and `splitChart()` every pie. A pie is only for parts of one whole (`split`), a line only for something over time, and the scale always starts at 0. Time runs from left to right, as in the users' app. Everything that changes the page is behind "לערוך", and the definitions behind "איך זה נספר". A click on a week shows only that week in every part.
+- The whole way of the numbers, from the app's own code to the board, is tested in 4-App-Code-Next/tests/server/app-to-board.test.mjs. Run it after any change to the plans, runs, usage counts or migrations.
+- The app takes a plan off the server a day after it has passed, so what happened is counted every hour on the server (035). Do not count weeks from planned_runs, join_requests or shared_runs.
+- Version 1.0.0 does not send `ran_together`, `invited`, `link_asked` and `connected_health`; 1.1.0 does. Until the first arrives the usage table leaves those rows out.
+- Version 1.0.0 counted planned_run, asked_to_join, joined and connected_calendar again at each opening. Use the server totals (035) for these, and do not compare them between versions.
+- "Ran together" and "where people stop" need migration 035 (owner_board, totals only). Without it the page says so and the rest works.
+- Tasks: this version, or all. Ideas have their own page (who raised it, and want / maybe / no). Content is in the database (supabase/progress-content.sql, then progress-2026-12-23.sql), never in this public code.
+- Apple's reviewer: People → בודק Apple. Times and counts only (migration 021).
+- Order when publishing: run migration 021 and the content first, then upload the files.
+- Documents page (System, then Documents): needs migration 022 on the server first. The PDFs live only in the database (owner_docs), never in this folder. Replace a file with the button on the page.
