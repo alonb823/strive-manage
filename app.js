@@ -822,7 +822,7 @@ const leavers = () => D.leaving.length ? `
 /** One status for each feature in each version. The names and the notes are in the database (owner_settings), never in this public code. */
 const FEAT = { // green is only for what was seen working for real, so a feature that only looks finished stays yellow
   good: ['מצוין', '✓✓', 'f-ok', 'עובד אצל אנשים אמיתיים, בלי תקלות'], on: ['עובד', '✓', 'f-ok', 'נראה עובד באייפון אמיתי או מול השירות האמיתי'],
-  look: ['לא הוכח', '?', 'f-mid', 'בנוי ועבר בדיקות במחשב. אף אחד עוד לא ראה אותו עובד באמת'], issue: ['חלקי', '~', 'f-mid', 'עובד, אבל לא תמיד או לא עד הסוף'],
+  look: ['לא הוכח', '?', 'f-mid', 'בנוי ועבר בדיקות במחשב. אף אחד עוד לא ראה אותו עובד באמת'], issue: ['יש בעיה', '!', 'f-mid', 'עובד, אבל לא תמיד או לא עד הסוף'],
   bug: ['לא עובד', '✕', 'f-bad', 'נותן תוצאה לא נכונה, או לא פועל'], plan: ['מתוכנן', '○', 'f-no', 'רוצים אותו, עוד לא בנוי'], off: ['כבוי', '–', 'f-no', 'בנוי, ובכוונה לא מופעל'], none: ['אין', '', 'f-no', 'לא נמצא בגרסה הזו'],
 };
 const FEAT_GROUPS = { friends: 'חברים', plan: 'תכנון ויומן', data: 'שעון ונתונים', runs: 'אימונים', me: 'חשבון ופרטיות' }, FEAT_KEY = /^features (\d+\.\d+(?:\.\d+)?)$/;
@@ -845,14 +845,14 @@ const withPlanned = () => [...D.versions, ...featVersions().filter((v) => !D.ver
 function featMove(v, id) {
   const p = featBefore(v); if (!p) return null; const was = featOf(p, id).s, now = featOf(v, id).s;
   if (featIn(now) && !featIn(was)) return 'added'; if (featIn(was) && !featIn(now)) return 'gone'; if (now === 'plan' && was !== 'plan') return 'soon';
-  if (featIn(now) && featIn(was) && now !== was) return FEAT_LEVEL[now] > FEAT_LEVEL[was] ? 'better' : 'worse'; return null;
+  if (featIn(now) && featIn(was) && now !== was) return FEAT_LEVEL[now] < FEAT_LEVEL[was] ? 'worse' : FEAT_LEVEL[was] < FEAT_LEVEL.look && FEAT_LEVEL[now] >= FEAT_LEVEL.look ? 'fixed' : 'better'; return null;
 }
-const FEAT_MOVE = { added: ['חדש', 'p-ok'], better: ['השתפר', 'p-ok'], soon: ['מתוכנן', 'p-plan'], worse: ['נחלש', 'p-bad'], gone: ['ירד', 'p-org'] };
+const FEAT_MOVE = { added: ['חדש', 'p-org'], fixed: ['תוקן', 'p-ok'], better: ['השתפר', 'p-ok'], soon: ['מתוכנן', 'p-plan'], worse: ['נחלש', 'p-bad'], gone: ['ירד', 'p-mute'] };
 const featPill = (s) => `<span class="pill f-pill ${FEAT[s][2]}">${FEAT[s][1] ? `<i aria-hidden="true">${FEAT[s][1]}</i> ` : ''}${FEAT[s][0]}</span>`;
-/** The newest version in words: what does not work, what works only in part, and whether anything was seen working. Names, not numbers. */
+/** One short line about the newest version: what still does not work well. Everything else is a sign in the table and opens with a click. */
 function featSay(v) {
-  const names = (...k) => D.feats.list.filter((f) => k.includes(featOf(v, f.id).s)).map((f) => f.n), bad = names('bug'), part = names('issue'), ok = names('on', 'good'), look = names('look');
-  return [`בגרסה ${v}: ${bad.length ? `לא עובד: ${bad.join(', ')}.` : 'אין פיצ׳ר אדום.'}`, part.length ? `חלקי: ${part.join(', ')}.` : '', look.length && look.length >= ok.length ? 'רוב הפיצ׳רים בנויים, ועוד לא נראו עובדים באמת.' : ''].filter(Boolean).join(' ');
+  const names = (k) => D.feats.list.filter((f) => featOf(v, f.id).s === k).map((f) => f.n), three = (l) => l.slice(0, 3).join(', ') + (l.length > 3 ? ' ועוד' : ''), bad = three(names('bug')), part = three(names('issue'));
+  return `ב-${v} ${[bad && `לא עובד: ${bad}`, part && `יש בעיה: ${part}`].filter(Boolean).join('. ') || 'אין בעיה פתוחה'}.`;
 }
 function drawFeats() {
   const all = featVersions(), one = pick !== 'all', has = !!D.feats.by[pick];
@@ -861,17 +861,19 @@ function drawFeats() {
   if (!D.feats.list.length) return `<section class="panel feats"><h2>פיצ׳רים לפי גרסה</h2><p class="mute">עוד אין פיצ׳רים בטבלה.</p>${add}</section>`;
   if (one && !has) return `<section class="panel feats"><h2>פיצ׳רים לפי גרסה</h2><p class="mute">לגרסה ${esc(pick)} עוד אין טבלה.</p><button class="quiet" id="nf-start">${featBefore(pick) ? `להתחיל מהסטטוסים של ${esc(featBefore(pick))}` : 'לפתוח טבלה'}</button></section>`;
   const cols = one ? [pick] : all.slice(-4), before = one ? featBefore(pick) : null, last = cols.at(-1);
-  const bad = (f) => ['bug', 'issue'].includes(featOf(last, f.id).s), look = (f) => featOf(last, f.id).s === 'look', moved = (f) => cols.some((v, i) => (one || i) && featMove(v, f.id));
-  const tests = { all: () => true, bad, look, moved }, list = D.feats.list.filter(tests[featShow]);
-  const cell = (v, f) => { const x = featOf(v, f.id); return `<td class="feat-c" data-col="${esc(v)}"><button class="feat-key ${FEAT[x.s][2]}" data-feat="${esc(f.id)}" data-of="${esc(v)}" aria-label="${esc(f.n)}, גרסה ${esc(v)}: ${FEAT[x.s][0]}${x.t ? `. ${esc(x.t)}` : ''}. לשנות"><b>${FEAT[x.s][1] ? `<i aria-hidden="true">${FEAT[x.s][1]}</i> ` : ''}${FEAT[x.s][0]}</b>${x.t ? `<small>${esc(x.t)}</small>` : ''}</button></td>`; };
-  const row = (f) => { const m = one ? featMove(pick, f.id) : null; return `<tr><th scope="row"><button class="feat-name" data-name="${esc(f.id)}" title="לשנות שם או תחום">${esc(f.n)}</button></th>${cols.map((v) => cell(v, f)).join('')}${before ? `<td class="feat-m">${m ? `<span class="pill ${FEAT_MOVE[m][1]}">${FEAT_MOVE[m][0]}</span>` : ''}</td>` : ''}</tr>`; };
+  const bad = (f) => ['bug', 'issue'].includes(featOf(last, f.id).s), look = (f) => featOf(last, f.id).s === 'look', did = (m) => (f) => cols.some((v, i) => (one || i) && featMove(v, f.id) === m);
+  const tests = { all: () => true, added: did('added'), fixed: did('fixed'), bad, look }, list = D.feats.list.filter(tests[featShow]);
+  // Only a sign and a colour, and one word where something is new or was fixed. The words open with a click.
+  const cell = (v, f, i) => { const x = featOf(v, f.id), m = !one && i ? featMove(v, f.id) : null, tag = ['added', 'fixed'].includes(m) ? FEAT_MOVE[m] : null; return `<td class="feat-c"><button class="feat-key ${FEAT[x.s][2]}" data-feat="${esc(f.id)}" data-of="${esc(v)}" aria-label="${esc(f.n)}, גרסה ${esc(v)}: ${FEAT[x.s][0]}${tag ? `, ${tag[0]}` : ''}. לפירוט"><i aria-hidden="true">${FEAT[x.s][1]}</i>${tag ? `<span class="pill f-${m}">${tag[0]}</span>` : ''}</button></td>`; };
+  const row = (f) => { const m = one ? featMove(pick, f.id) : null; return `<tr><th scope="row"><button class="feat-name" data-name="${esc(f.id)}" title="לשנות שם או תחום">${esc(f.n)}</button></th>${cols.map((v, i) => cell(v, f, i)).join('')}${before ? `<td class="feat-m">${m ? `<span class="pill ${FEAT_MOVE[m][1]}">${FEAT_MOVE[m][0]}</span>` : ''}</td>` : ''}</tr>`; };
   const wide = 1 + cols.length + (before ? 1 : 0);
   const used = Object.keys(FEAT).filter((k) => D.feats.list.some((f) => cols.some((v) => featOf(v, f.id).s === k)));
   return `<section class="panel feats"><h2>פיצ׳רים לפי גרסה</h2><p class="feat-say">${esc(featSay(last))}</p>
-  <div class="seg" role="group" aria-label="אילו פיצ׳רים להציג">${[['all', 'הכול'], ['bad', 'לא עובד או חלקי'], ['look', 'לא הוכח'], ['moved', 'מה השתנה']].map(([k, l]) => `<button data-fshow="${k}" class="${featShow === k ? 'on' : ''}" aria-pressed="${featShow === k}">${l}</button>`).join('')}</div>
-  <div class="wide"><table class="feat-table ${one ? 'one' : ''}"><thead><tr><th>פיצ׳ר</th>${cols.map((v) => `<th>${one ? 'סטטוס' : `${esc(v)}${D.versions.some((x) => x.version === v) ? '' : ' <span class="mute">(מתוכננת)</span>'}`}</th>`).join('')}${before ? `<th>לעומת ${esc(before)}</th>` : ''}</tr></thead>
-  ${Object.entries(FEAT_GROUPS).map(([g, l]) => { const mine = list.filter((f) => f.g === g); return mine.length ? `<tbody><tr class="feat-g"><th colspan="${wide}" scope="rowgroup">${l}</th></tr>${mine.map(row).join('')}</tbody>` : ''; }).join('') || `<tbody><tr><td colspan="${wide}" class="empty">${{ bad: 'אין כרגע תקלות.', look: 'אין פיצ׳ר שמחכה להוכחה.' }[featShow] ?? 'אין שינויים.'}</td></tr></tbody>`}</table></div>
-  <ul class="feat-keys">${used.map((k) => `<li>${featPill(k)} <span>${FEAT[k][3]}</span></li>`).join('')}</ul><p class="mute small">לחיצה על תא משנה את הסטטוס ואת הפירוט. לחיצה על שם משנה את השם.</p>${add}</section>`;
+  <div class="seg" role="group" aria-label="אילו פיצ׳רים להציג">${[['all', 'הכול'], ['added', 'חדש'], ['fixed', 'תוקן'], ['bad', 'יש בעיה'], ['look', 'לא הוכח']].map(([k, l]) => `<button data-fshow="${k}" class="${featShow === k ? 'on' : ''}" aria-pressed="${featShow === k}">${l}</button>`).join('')}</div>
+  <ul class="feat-keys">${used.filter((k) => k !== 'none').map((k) => `<li>${featPill(k)}</li>`).join('')}</ul>
+  <div class="wide"><table class="feat-table ${one ? 'one' : ''}"><thead><tr><th>פיצ׳ר</th>${cols.map((v) => `<th>${one ? 'סטטוס' : `${esc(v)}${D.versions.some((x) => x.version === v) ? '' : ' <span class="mute">מתוכננת</span>'}`}</th>`).join('')}${before ? `<th>לעומת ${esc(before)}</th>` : ''}</tr></thead>
+  ${Object.entries(FEAT_GROUPS).map(([g, l]) => { const mine = list.filter((f) => f.g === g); return mine.length ? `<tbody><tr class="feat-g"><th colspan="${wide}" scope="rowgroup">${l}</th></tr>${mine.map(row).join('')}</tbody>` : ''; }).join('') || `<tbody><tr><td colspan="${wide}" class="empty">${{ bad: 'אין כרגע תקלות.', look: 'אין פיצ׳ר שמחכה להוכחה.' }[featShow] ?? (featShow === 'fixed' ? 'לא תוקנה כאן תקלה.' : 'אין כאן פיצ׳ר חדש.')}</td></tr></tbody>`}</table></div>
+  <p class="mute small">ריבוע ריק: הפיצ׳ר לא היה בגרסה הזו. לחיצה על ריבוע פותחת את הפירוט.</p>${add}</section>`;
 }
 /** Read the row again just before writing, so a change made on the phone is not lost. `turn` gets the value and gives the new one, or null to stop. */
 async function putFeat(key, turn, ok) {
@@ -892,9 +894,14 @@ function openFeat(title, body, save) {
 function wireFeats() {
   document.querySelectorAll('[data-fshow]').forEach((b) => (b.onclick = () => { featShow = b.dataset.fshow; show('versions'); }));
   document.querySelectorAll('[data-feat]').forEach((b) => (b.onclick = () => {
-    const { feat: id, of: v } = b.dataset, f = D.feats.list.find((x) => x.id === id), x = featOf(v, id);
-    openFeat(`${f.n}, גרסה ${v}`, `<fieldset class="feat-pick"><legend class="mute">סטטוס</legend>${Object.keys(FEAT).map((k) => `<label><input type="radio" name="fs" value="${k}" ${x.s === k ? 'checked' : ''}>${featPill(k)}<span class="mute">${FEAT[k][3]}</span></label>`).join('')}</fieldset><label>פירוט<textarea id="fs-t" maxlength="160" placeholder="מה עובד, מה לא, ואיך יודעים">${esc(x.t)}</textarea></label>`,
+    const { feat: id, of: v } = b.dataset, f = D.feats.list.find((x) => x.id === id), x = featOf(v, id), p = featBefore(v), was = p ? featOf(p, id) : null, m = p ? featMove(v, id) : null;
+    const say = (s) => esc(s.t || FEAT[s.s][3]);
+    const d = openFeat(`${f.n}, גרסה ${v}`, `<div class="feat-now"><p>${featPill(x.s)}${m ? ` <span class="pill ${FEAT_MOVE[m][1]}">${FEAT_MOVE[m][0]}</span>` : ''}</p><p class="feat-t">${say(x)}</p></div>
+      ${was ? `<div class="feat-was"><p><b>לפני כן, ב-${esc(p)}</b> ${featPill(was.s)}</p><p>${say(was)}</p></div>` : ''}
+      <details class="fold" id="fs-edit"><summary><span>לשנות</span></summary><fieldset class="feat-pick"><legend class="mute">סטטוס</legend>${Object.keys(FEAT).map((k) => `<label><input type="radio" name="fs" value="${k}" ${x.s === k ? 'checked' : ''}>${featPill(k)}<span class="mute">${FEAT[k][3]}</span></label>`).join('')}</fieldset><label>פירוט<textarea id="fs-t" maxlength="160" placeholder="מה עובד, מה לא, ואיך יודעים">${esc(x.t)}</textarea></label></details>`,
       (d) => putFeat(`features ${v}`, (was) => { const s = d.querySelector('[name=fs]:checked').value, t = d.querySelector('#fs-t').value.trim(), all = { ...(was?.s ?? {}) }; if (s === 'none' && !t) delete all[id]; else all[id] = [s, t]; return { s: all }; }, 'נשמר'));
+    // First only the details. Saving shows up together with the fields.
+    const ok = d.querySelector('[data-ok]'), edit = d.querySelector('#fs-edit'); ok.hidden = true; edit.ontoggle = () => { ok.hidden = !edit.open; }; d.querySelector('[data-no]').focus();
   }));
   document.querySelectorAll('[data-name]').forEach((b) => (b.onclick = () => {
     const id = b.dataset.name, f = D.feats.list.find((x) => x.id === id);
