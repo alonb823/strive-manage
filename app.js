@@ -25,7 +25,7 @@ const EVENTS = { opened: 'ימי שימוש', planned_run: 'ריצות שתוכ�
 const EVENTS_NEXT = { ran_together: 'ימים שרצו עם מישהו', invited: 'פתחו WhatsApp כדי להזמין', link_asked: 'בקשות חברות מקישור', connected_health: 'חיבורי Apple Health', joined_from_home: 'הצטרפו מההמלצה במסך הבית' };
 /** Version 1.0.0 counted these again each time the app was opened, so its numbers are too high and are never compared with another version. */
 const TOO_HIGH = ['planned_run', 'asked_to_join', 'joined', 'connected_calendar', 'invited'], mixed = (k, p) => TOO_HIGH.includes(k) && [pick, p].includes('1.0.0');
-let D = { versions: [], tasks: [], events: [], profiles: [], costs: [], crashes: [], reports: [], garmin: 0, sources: [], invites: [], leaving: [], weeks: [], anon: [], reviewers: [], codeUntil: null, later: [], docs: [], strava: null, board: null, feats: { list: [], by: {}, at: {} } }, view = 'overview', pick = 'all', board = '', me = null;
+let D = { ai: null, versions: [], tasks: [], events: [], profiles: [], costs: [], crashes: [], reports: [], garmin: 0, sources: [], invites: [], leaving: [], weeks: [], anon: [], reviewers: [], codeUntil: null, later: [], docs: [], strava: null, board: null, feats: { list: [], by: {}, at: {} } }, view = 'overview', pick = 'all', board = '', me = null;
 
 const today = () => new Date().toLocaleDateString('sv-SE'); // the day here, not in London
 const toast = (t) => { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => (el.hidden = true), 2600); };
@@ -88,7 +88,7 @@ document.addEventListener('visibilitychange', () => {
   if (isOpen && me && Date.now() - hiddenAt > 5 * 60 * 1000) { isOpen = false; locked().then((ok) => { if (ok) enter(); }); }
 });
 /** Nothing stays on the page behind the lock: the numbers and names are removed, and read again after opening. */
-const EMPTY = () => ({ versions: [], tasks: [], events: [], profiles: [], costs: [], crashes: [], reports: [], garmin: 0, sources: [], invites: [], leaving: [], weeks: [], anon: [], reviewers: [], codeUntil: null, later: [], docs: [], strava: null, board: null, feats: { list: [], by: {}, at: {} } });
+const EMPTY = () => ({ ai: null, versions: [], tasks: [], events: [], profiles: [], costs: [], crashes: [], reports: [], garmin: 0, sources: [], invites: [], leaving: [], weeks: [], anon: [], reviewers: [], codeUntil: null, later: [], docs: [], strava: null, board: null, feats: { list: [], by: {}, at: {} } });
 function wipe() { D = EMPTY(); since = null; $('#app').hidden = true; $('#view').innerHTML = ''; $('#track').innerHTML = ''; $('#who').textContent = ''; badge(0); dropFiles(); shutFeat(); }
 function gate(msg) { isOpen = false; me = null; wipe(); $('#gate').hidden = false; $('#gate-msg').textContent = msg; }
 $('#signin').onclick = async () => {
@@ -119,6 +119,7 @@ async function load() {
   ]);
   // The owner-only views: each is a function on the server that answers only to the owner.
   const [sources, invites, leaving, weeks, anon, reviewers, code, later, docs] = await Promise.all([all(sb.rpc('owner_sources')), all(sb.rpc('owner_invites')), all(sb.rpc('owner_leaving')), all(sb.rpc('owner_activity', { weeks: 26 })), all(sb.rpc('owner_anon_weeks', { weeks: 26 })), all(sb.rpc('owner_reviewers')), all(sb.rpc('owner_review_code')), all(sb.from('owner_later').select('who')), all(sb.from('owner_docs').select('id, sort, title, note, link, size, updated_at').order('sort'))]);
+  const ai = await sb.rpc('owner_ai').then((r) => (Array.isArray(r.data?.months) ? r.data : null)); // 052; null until the server has it
   // The table of features: one row for the list, and one for each version (owner_settings, 035).
   const feats = readFeats(await all(sb.from('owner_settings').select('key, value').like('key', 'features%')));
   // Migrations 035 and 037. If they do not answer, the pages say so and show the rest.
@@ -130,7 +131,7 @@ async function load() {
     weeks.length = 0; for (const w of lastWeeks(26)) weeks.push({ week: w, friendships: of(w, 'friends'), planned: of(w, 'planned'), from_calendar: of(w, 'from_calendar'), asked: of(w, 'asked'), joined: of(w, 'joined'), runs_in: of(w, 'runs'), shared: of(w, 'shared'), kudos: of(w, 'kudos'), comments: of(w, 'comments') });
   }
   weeks.sort((a, b) => String(a.week).localeCompare(String(b.week))); // oldest first
-  D = { versions, tasks, events, profiles, costs, crashes, reports, garmin, sources, invites, leaving, weeks, anon, reviewers, codeUntil: code[0]?.open_until ?? null, later: later.map((x) => x.who), docs, strava: D.strava, board: table, feats };
+  D = { versions, tasks, events, profiles, costs, crashes, reports, garmin, sources, invites, leaving, weeks, anon, reviewers, codeUntil: code[0]?.open_until ?? null, later: later.map((x) => x.who), docs, strava: D.strava, board: table, feats, ai };
   realOnly();
   const wait = pending().length; badge(wait + openReports().length);
   $('#stale').hidden = !failed; $('#stale').textContent = failed ? 'חלק מהנתונים לא נטענו. אפשר ללחוץ על רענון.' : '';
@@ -1247,7 +1248,7 @@ function wirePerson(box, id) {
 function openPerson(id) {
   const p = D.profiles.find((y) => y.id === id); if (!p) return;
   const x = D.sources.find((y) => y.id === id), aside = D.later.includes(id), inApp = p.status === 'approved', s = inApp && !aside ? personState(p) : null, by = D.invites.find((i) => i.used_by === id), n = D.reports.filter((r) => r.about === id).length, runs = Number(x?.runs_garmin ?? 0) + Number(x?.runs_strava ?? 0);
-  const facts = [['הצטרפות', day(p.created_at)], by && ['הזמנה של', nameOf(by.inviter)], ['Garmin', x ? health(x)[1] : 'לא מחובר'], x?.strava_since && ['Strava', 'מחובר'], ['ריצות בשרת', runs ? fmt(runs) : 'עוד אין'], x?.last_run && ['ריצה אחרונה', day(x.last_run)], n && ['דיווחים על החשבון', `${n}`]].filter(Boolean);
+  const facts = [['הצטרפות', day(p.created_at)], by && ['הזמנה של', nameOf(by.inviter)], ['Garmin', x ? health(x)[1] : 'לא מחובר'], x?.strava_since && ['Strava', 'מחובר'], ['ריצות בשרת', runs ? fmt(runs) : 'עוד אין'], x?.last_run && ['ריצה אחרונה', day(x.last_run)], aiOf(id).asks && ['AI החודש', `${say(aiOf(id, thisMonth()).asks, 'בקשה אחת', 'בקשות')}, ${usd(aiOf(id, thisMonth()).usd)}`], n && ['דיווחים על החשבון', `${n}`]].filter(Boolean);
   const d = openFeat(full(p), `${s ? `<div class="who-now"><p><span class="pill ${PERSON[s.k][0]}">${PERSON[s.k][1]}</span> ${esc(s.why)}</p>${s.todo ? `<p>${esc(s.todo)}</p>` : ''}${s.to ? `<p><button class="primary" data-to-page="${s.to}">${s.key}</button></p>` : ''}</div>` : `<p><span class="pill ${aside ? 'p-mute' : STATE[p.status][0]}">${aside ? 'לא נספר' : STATE[p.status][1]}</span></p>`}
     <dl class="facts">${facts.map(([l, v]) => `<div><dt>${l}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
     ${aside ? '<div class="who-acts"><button class="soft js-again">להחזיר לספירה</button></div>' : !inApp ? '<div class="who-acts"><button class="soft js-yes">להחזיר לאפליקציה</button></div>' : `<details class="fold"><summary><span>שינויים בחשבון</span></summary><div class="who-acts"><div><button class="quiet js-later">לא לספור</button><span class="mute small">לחשבון ניסיון שלך. נשאר באפליקציה, ויורד מהרשימה ומכל המספרים.</span></div><div><button class="danger js-block">לחסום</button><span class="mute small">החשבון נסגר, והחברים לא רואים אותו. אפשר לבטל.</span></div></div></details>`}`, () => true);
@@ -1288,10 +1289,40 @@ const perUser = (paid, planned, sum) => {
   ${rows.map((n) => `<tr class="${n === now ? 'here' : ''}"><td>${fmt(n)}${n === now ? ' <span class="pill p-ok">היום</span>' : ''}</td><td class="n">${one(paid, n)}</td><td class="n">${one(run, n)}</td><td class="n">${one([...paid, ...planned], n)}</td></tr>`).join('')}
   </tbody></table></div><p class="mute small" style="margin-top:8px">העלות מחולקת במספר המשתמשים, בלעדיך. ״בלי Claude״ הוא מה שעולה להחזיק את האפליקציה באוויר. החישוב מניח שהסכומים לא משתנים, אבל כשיש הרבה משתמשים ייתכן שהשרת יצטרך תוכנית בתשלום.</p></div>`;
 };
+// ---------- the AI: what each person used (052). Counts and money, never what was sent ----------
+const AI_CREDIT = 100; // dollars of API credit that the Max plan gives each month
+const usd = (x) => (!x ? '$0' : x < 0.01 ? 'פחות מסנט' : `$${x.toFixed(2)}`);
+const thisMonth = () => `${new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' }).slice(0, 7)}-01`;
+const monthName = (m, long) => new Date(`${m}T12:00:00`).toLocaleDateString('he-IL', long ? { month: 'long', year: 'numeric' } : { month: 'short' });
+const aiSum = (l) => l.reduce((a, x) => ({ asks: a.asks + x.asks, usd: a.usd + Number(x.usd) }), { asks: 0, usd: 0 });
+const aiOf = (id, month) => aiSum((D.ai?.people ?? []).filter((x) => x.who === id && (!month || x.month === month)));
+/** Every month from the first one with use until now, a quiet month as nothing: at most a year. */
+function aiMonths() {
+  const out = [], now = thisMonth(); let m = D.ai.months[0]?.month ?? now;
+  while (m <= now) { out.push({ month: m, ...aiSum(D.ai.months.filter((x) => x.month === m)) }); const [y, n] = m.split('-').map(Number); m = `${n === 12 ? y + 1 : y}-${String((n % 12) + 1).padStart(2, '0')}-01`; }
+  return out.slice(-12);
+}
+function aiPanel() {
+  const head = '<div class="section panel"><h2>שימוש ב-AI</h2>';
+  if (!D.ai) return `${head}<p class="calm">הספירה תתחיל אחרי עדכון השרת.</p></div>`;
+  if (!D.ai.months.length) return `${head}<p class="calm">עוד לא היה שימוש.</p></div>`;
+  const list = aiMonths(), cur = list.at(-1), part = (cur.usd / AI_CREDIT) * 100;
+  const rows = [...new Set(D.ai.people.map((x) => x.who))].map((id) => ({ id, now: aiOf(id, cur.month), all: aiOf(id) })).sort((a, b) => b.now.usd - a.now.usd || b.all.usd - a.all.usd);
+  const gone = cur.usd - aiSum(D.ai.people.filter((x) => x.month === cur.month)).usd;
+  return `${head}<p class="big-line">החודש ניצלנו ${usd(cur.usd)} מתוך $${AI_CREDIT}</p>
+    <div class="meter-row"><div class="meter"><i style="width:${Math.min(100, part)}%"></i></div><b class="num">${!part ? '0%' : part < 1 ? 'פחות מ-1%' : `${Math.round(part)}%`}</b></div>
+    <p class="mute" style="margin-top:8px">${say(cur.asks, 'בקשה אחת', 'בקשות')} החודש</p>
+    ${list.length > 1 ? `<h3 style="margin-top:18px">בקשות לפי חודש</h3>${figure({ x: list.map((m) => ({ t: monthName(m.month), tip: monthName(m.month, true) })), s: [{ l: 'בקשות', c: 1, v: list.map((m) => m.asks) }], unit: 'בקשות', open: true, tipOf: (i) => `${say(list[i].asks, 'בקשה אחת', 'בקשות')}, ${usd(list[i].usd)}|${monthName(list[i].month, true)}` })}` : ''}
+    <div class="wide" style="margin-top:14px"><table><thead><tr><th>משתמש</th><th class="n">בקשות החודש</th><th class="n">עלות החודש</th><th class="n">עלות בסך הכול</th></tr></thead><tbody>
+    ${rows.map((r) => `<tr><td><b>${esc(nameOf(r.id))}</b></td><td class="n">${fmt(r.now.asks)}</td><td class="n">${usd(r.now.usd)}</td><td class="n">${usd(r.all.usd)}</td></tr>`).join('')}
+    </tbody></table></div><p class="mute small" style="margin-top:8px">העלות מחושבת לפי המחירון של Anthropic.${gone > 0.000001 ? ' הסכום החודשי כולל גם חשבונות שנמחקו, בלי שמות.' : ''}</p></div>`;
+}
+
 R.costs = () => {
   const paid = D.costs.filter((c) => c.status === 'paid'), planned = D.costs.filter((c) => c.status === 'planned'), sum = (l) => l.reduce((a, c) => a + perMonth(c), 0);
   return `
-  <div class="grid g4">${kpi('משולם היום, בחודש', `₪${fmt(sum(paid))}`)}${kpi('מתוכנן, בחודש', `₪${fmt(sum(planned))}`)}${kpi('אחרי המתוכנן', `₪${fmt(sum(paid) + sum(planned))}`)}${kpi('בשנה, אחרי המתוכנן', `₪${fmt((sum(paid) + sum(planned)) * 12)}`)}</div>
+  ${aiPanel()}
+  <div class="section grid g4">${kpi('משולם היום, בחודש', `₪${fmt(sum(paid))}`)}${kpi('מתוכנן, בחודש', `₪${fmt(sum(planned))}`)}${kpi('אחרי המתוכנן', `₪${fmt(sum(paid) + sum(planned))}`)}${kpi('בשנה, אחרי המתוכנן', `₪${fmt((sum(paid) + sum(planned)) * 12)}`)}</div>
   <div class="section panel"><div class="wide"><table><thead><tr><th>מה</th><th>למה</th><th class="n">סכום</th><th class="n">בחודש</th><th>מצב</th></tr></thead><tbody>
   ${D.costs.map((c) => `<tr data-c="${c.id}"><td><b>${esc(c.item)}</b></td><td class="mute">${esc(c.note ?? '')}</td><td class="n">${c.currency === 'USD' ? '$' : '₪'}${fmt(Number(c.amount))} / ${c.period === 'yearly' ? 'שנה' : c.period === 'once' ? 'פעם אחת' : 'חודש'}</td><td class="n">₪${fmt(perMonth(c))}</td>
   <td><select class="js-cs" aria-label="מצב">${[['paid', 'משולם'], ['planned', 'מתוכנן'], ['free', 'חינם']].map(([k, l]) => `<option value="${k}" ${c.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></td></tr>`).join('')}
