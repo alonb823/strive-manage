@@ -20,7 +20,8 @@
 - The app takes a plan off the server a day after it has passed, so what happened is counted every hour on the server (035). Do not count weeks from planned_runs, join_requests or shared_runs.
 - Version 1.0.0 does not send `ran_together`, `invited`, `link_asked` and `connected_health`; 1.1.0 does. Until the first arrives the usage table leaves those rows out.
 - Version 1.0.0 counted planned_run, asked_to_join, joined and connected_calendar again at each opening. Use the server totals (035) for these, and do not compare them between versions.
-- "Ran together" needs migration 035 (owner_board, totals only). The funnel with percents between the steps needs 037: each person is counted once, by the farthest step. Without 037 the five separate steps of 035 are shown as bars, without percents.
+- New runs are told by the way they came (`byWay`, the part `brought`): set in the app, or read from the phone's calendar. The count `from_calendar` needs 048; without it the way is told only when everyone uses the calendar.
+- "Ran together" needs migration 035 (owner_board, totals only). The funnel with percents between the steps needs 037: each person is counted once, by the farthest step. From 048 a plan counts as a step only for someone who has a friend now, because a calendar fills plans by itself. Without 037 the five separate steps of 035 are shown as bars, without percents.
 - Tasks: this version, or all. Ideas have their own page (who raised it, and want / maybe / no). Content is in the database (supabase/progress-content.sql, then progress-2026-12-23.sql), never in this public code.
 - Apple's reviewer: More → בודק Apple. Times and counts only (migration 021).
 - Order when publishing: run migration 021 and the content first, then upload the files.

@@ -127,7 +127,7 @@ async function load() {
   if (!editing && cf.data?.[0]) { conf = readConf(cf.data[0].value); store.set(CONF, JSON.stringify(conf)); }
   if (table) { // the older function counts what is left on the server, and plans leave it a day after they pass
     const at = new Map(table.counts.map((x) => [`${x.week} ${x.what}`, x.n])), of = (w, k) => at.get(`${w} ${k}`) ?? 0;
-    weeks.length = 0; for (const w of lastWeeks(26)) weeks.push({ week: w, friendships: of(w, 'friends'), planned: of(w, 'planned'), asked: of(w, 'asked'), joined: of(w, 'joined'), runs_in: of(w, 'runs'), shared: of(w, 'shared'), kudos: of(w, 'kudos'), comments: of(w, 'comments') });
+    weeks.length = 0; for (const w of lastWeeks(26)) weeks.push({ week: w, friendships: of(w, 'friends'), planned: of(w, 'planned'), from_calendar: of(w, 'from_calendar'), asked: of(w, 'asked'), joined: of(w, 'joined'), runs_in: of(w, 'runs'), shared: of(w, 'shared'), kudos: of(w, 'kudos'), comments: of(w, 'comments') });
   }
   weeks.sort((a, b) => String(a.week).localeCompare(String(b.week))); // oldest first
   D = { versions, tasks, events, profiles, costs, crashes, reports, garmin, sources, invites, leaving, weeks, anon, reviewers, codeUntil: code[0]?.open_until ?? null, later: later.map((x) => x.who), docs, strava: D.strava, board: table, feats };
@@ -262,19 +262,22 @@ function waiting() {
 /** What changed since the visit before this one. On this device only, and without a name: how much there was then, and the status of each feature. */
 const SEEN = 'strive.seen', APART = 36e5; // less than an hour between two readings is one visit
 let since = null;
-const snapshot = () => ({ at: Date.now(), week: lastWeeks(1)[0], n: Object.fromEntries(['planned', 'joined', 'runs_in', 'friendships'].map((k) => [k, fromWeeks(k)(lastWeeks(1))[0]])), v: Object.fromEntries(featVersions().map((v) => [v, { l: verState(v).l, s: Object.fromEntries(D.feats.list.map((f) => [f.id, featOf(v, f.id).s])) }])) });
+const snapshot = () => ({ at: Date.now(), week: lastWeeks(1)[0], n: Object.fromEntries(['planned', 'from_calendar', 'joined', 'runs_in', 'friendships'].map((k) => [k, fromWeeks(k)(lastWeeks(1))[0]])), v: Object.fromEntries(featVersions().map((v) => [v, { l: verState(v).l, s: Object.fromEntries(D.feats.list.map((f) => [f.id, featOf(v, f.id).s])) }])) });
 function remember() {
   let was = null; try { was = JSON.parse(store.get(SEEN) ?? 'null'); } catch { /* a broken note is as good as none */ }
   const ok = (x) => x && Number.isFinite(x.at) && x.at <= Date.now() && typeof x.n === 'object' && typeof x.v === 'object' && x.n && x.v; if (!ok(was?.last)) was = null;
   since = was ? (Date.now() - was.last.at > APART ? was.last : ok(was.since) ? was.since : null) : null;
   store.set(SEEN, JSON.stringify({ since, last: snapshot() }));
 }
+/** New runs by the way they came: set in the app, or read from the phone's calendar. Before migration 048 the server gives only the whole, and only when everyone uses one way is it known which. */
+const byWay = (all, cal) => { const p = D.board?.plans, known = D.board?.counts.some((x) => x.what === 'from_calendar'), c = known ? Math.min(all, cal) : p?.calendar && !p.both && !p.written ? all : 0; return [all - c, c]; };
 function changed() {
   const out = [], from = since?.at ?? Date.now() - 7 * 864e5, later = (d) => d && new Date(d).getTime() > from, add = (l, text, to, more) => out.push({ l, text, to, ...more });
   const came = people().filter((p) => p.status === 'approved' && later(p.created_at)); if (came.length) add('אנשים', `${say(came.length, 'הצטרפות אחת', 'הצטרפויות')}: ${came.slice(0, 4).map((p) => p.name || 'בלי שם').join(', ')}${came.length > 4 ? ` ועוד ${came.length - 4}` : ''}`, 'people');
   if (since) {
     const weeks = lastWeeks(26).filter((w) => w >= since.week), more = (k) => Math.max(0, fromWeeks(k)(weeks).reduce((a, x) => a + x, 0) - Number(since.n[k] ?? 0));
-    const runs = [[more('planned'), 'ריצה אחת נפתחה', 'ריצות נפתחו'], [more('joined'), 'הצטרפות אחת לריצה', 'הצטרפויות לריצות'], [more('runs_in'), 'ריצה אחת הגיעה לשרת', 'ריצות הגיעו לשרת']].filter((x) => x[0]).map(([n, one, many]) => say(n, one, many)); if (runs.length) add('ריצות', runs.join(', '), 'glance');
+    const [app, cal] = byWay(more('planned'), more('from_calendar'));
+    const runs = [[app, 'ריצה אחת נקבעה באפליקציה', 'ריצות נקבעו באפליקציה'], [cal, 'ריצה אחת נכנסה מהיומן שבטלפון', 'ריצות נכנסו מהיומן שבטלפון'], [more('joined'), 'הצטרפות אחת לריצה', 'הצטרפויות לריצות'], [more('runs_in'), 'ריצה אחת הגיעה לשרת', 'ריצות הגיעו לשרת']].filter((x) => x[0]).map(([n, one, many]) => say(n, one, many)); if (runs.length) add('ריצות', runs.join(', '), 'glance');
     const pals = more('friendships'); if (pals) add('חברויות', say(pals, 'חברות חדשה אחת', 'חברויות חדשות'), 'glance');
     for (const v of featVersions().reverse()) {
       const old = since.v[v]; if (!old) { add(`גרסה ${v}`, 'נוספה', 'versions', { v }); continue; }
@@ -299,7 +302,8 @@ function summary() {
   add('אנשים', n ? `${say(n, 'משתמש אחד', 'משתמשים')} בפנים${news ? `, ${news === n ? (n === 1 ? 'והוא נכנס' : 'וכולם נכנסו') : say(news, 'אחד מהם נכנס', 'מהם נכנסו')} ב-7 הימים האחרונים` : ', ואף אחד חדש ב-7 הימים האחרונים'}.${waits}` : waits.trim() || 'אף אחד עוד לא נרשם.', 'people');
   if (n) {
     const [, open, now] = series('planned', two), [, joined] = series('joined', two);
-    add('ריצות', `${open ? `בשבוע שעבר ${open === 1 ? 'נפתחה ריצה אחת' : `נפתחו ${fmt(open)} ריצות`} לחברים, ${joined ? `והיו בו ${say(joined, 'הצטרפות אחת', 'הצטרפויות')}` : 'ואף אחד לא הצטרף'}.` : 'בשבוע שעבר לא נפתחו ריצות לחברים.'} ${now ? `השבוע עד עכשיו: ${fmt(now)}.` : 'השבוע עוד לא נפתחה ריצה.'}`, 'glance');
+    const [, was, is] = fromWeeks('from_calendar')(two), way = (all, c) => { const [a, b] = byWay(all, c); return [a && say(a, 'ריצה אחת נקבעה באפליקציה', 'ריצות נקבעו באפליקציה'), b && say(b, 'ריצה אחת נכנסה מהיומן שבטלפון', 'ריצות נכנסו מהיומן שבטלפון')].filter(Boolean).join(', ו-'); };
+    add('ריצות', `${open ? `בשבוע שעבר ${way(open, was)}, ${joined ? `והיו ${say(joined, 'הצטרפות אחת', 'הצטרפויות')}` : 'ואף אחד לא הצטרף'}.` : 'בשבוע שעבר לא נכנסו ריצות חדשות.'} ${now ? `השבוע עד עכשיו: ${way(now, is)}.` : 'השבוע עוד לא נכנסה ריצה חדשה.'}`, 'glance');
     const b = answer('back'); add('חוזרים', returning().n ? `${b.t}.` : 'עוד אין נתונים מהטלפונים.', 'glance');
     const s = D.board ? stuck() : null; if (s) add('כדאי לחזק', `${s.name}. ${s.t} ${s.todo}`, 'glance');
   }
@@ -350,10 +354,11 @@ const CONSENT = 'נספרים רק טלפונים שבהם ״סטטיסטיקה 
  * `sum`: weeks may be added up. Different people in different weeks may not, because the same person would be counted twice. */
 const PARTS_OF = {
   together: { g: 'ריצות ביחד', unit: 'אנשים', l: 'רצו ביחד', how: 'כמה אנשים שונים רצו השבוע עם מישהו מהאפליקציה: או שהייתה ריצה שקבעו ואושר בה שותף, והזמן שלה עבר, או שסימנו אחרי הריצה עם מי רצו וחברים יכולים לראות אותה. מי שכתב ״לא אגיע״ לא נספר. גם רכיבה או שחייה ביחד נספרות. ריצות מ-Apple Health לא נספרות, לפי הכללים של Apple.', weeks: (w) => (D.board ? w.map((x) => count(x, 'together')) : null) },
-  planned: { g: 'ריצות ביחד', unit: 'ריצות', l: 'ריצות שנפתחו לחברים', how: 'ריצות חדשות שנכנסו השבוע ליומן וחברים יכולים לראות, גם אם הגיעו מיומן Google. ריצה פרטית נשארת בטלפון ולא נספרת.', weeks: fromWeeks('planned'), sum: true },
+  planned: { g: 'ריצות ביחד', unit: 'ריצות', l: 'ריצות חדשות ביומן', how: 'ריצות חדשות שנכנסו השבוע ליומן, וחבר יכול לראות אותן. נספרות גם ריצות שהגיעו לבד מהיומן שבטלפון, וגם של מי שעוד אין לו חבר. ריצה פרטית נשארת בטלפון ולא נספרת.', weeks: fromWeeks('planned'), sum: true },
+  brought: { g: 'ריצות ביחד', l: 'ריצות חדשות: מהאפליקציה או מהיומן', how: 'ריצות חדשות שנכנסו השבוע ליומן, לפי הדרך: מי שקבע אותן בתוך Strive Together, או שהאפליקציה קראה אותן מהיומן שבטלפון, של Google או של Apple.', many: (w) => { if (!D.board) return null; const c = fromWeeks('from_calendar')(w), x = PARTS_OF.planned.weeks(w).map((n, i) => byWay(n, c[i])); return [{ l: 'נקבעו באפליקציה', c: 1, v: x.map((y) => y[0]) }, { l: 'מהיומן שבטלפון', c: 5, v: x.map((y) => y[1]) }]; }, stack: true, look: 'cols', unit: 'ריצות', size: 2 },
   asked: { g: 'ריצות ביחד', unit: 'בקשות', l: 'רצו להצטרף', how: 'כמה פעמים ביקשו השבוע להצטרף לריצה של חבר, או אמרו כן להזמנה.', weeks: fromWeeks('asked'), sum: true },
   joined: { g: 'ריצות ביחד', unit: 'הצטרפויות', l: 'הצטרפו לריצה', how: 'בקשות מהשבוע שקיבלו כן, והזמנות מהשבוע שאמרו להן כן.', weeks: fromWeeks('joined'), sum: true },
-  flow: { g: 'ריצות ביחד', l: 'מריצה פתוחה להצטרפות', how: 'שלושה מספרים לכל שבוע: ריצות חדשות שנפתחו לחברים, כמה פעמים רצו להצטרף, וכמה הצטרפויות אושרו. הם לא חלקים של אותו שלם, כי לריצה אחת יכולות להיות כמה בקשות.', many: (w) => [['נפתחו', 1, 'planned'], ['רצו להצטרף', 2, 'asked'], ['הצטרפו', 3, 'joined']].map(([l, c, k]) => ({ l, c, v: PARTS_OF[k].weeks(w) })), look: 'line', unit: 'כמות', size: 2 },
+  flow: { g: 'ריצות ביחד', l: 'מריצה פתוחה להצטרפות', how: 'שלושה מספרים לכל שבוע: ריצות חדשות שנכנסו ליומן, גם מהיומן שבטלפון, כמה פעמים רצו להצטרף, וכמה הצטרפויות אושרו. הם לא חלקים של אותו שלם, כי לריצה אחת יכולות להיות כמה בקשות.', many: (w) => [['נכנסו ליומן', 1, 'planned'], ['רצו להצטרף', 2, 'asked'], ['הצטרפו', 3, 'joined']].map(([l, c, k]) => ({ l, c, v: PARTS_OF[k].weeks(w) })), look: 'line', unit: 'כמות', size: 2 },
   open: { g: 'ריצות ביחד', l: 'מה קורה לריצה פתוחה', how: 'ריצות שהיו פתוחות לחברים והזמן שלהן עבר, מחולקות לשלוש: היה שותף שאושר ולא ביטל, מישהו רצה להצטרף אבל לא היה שותף בסוף, או שאף אחד לא ביקש.', split: splitOpen, look: 'pie', unit: 'ריצות', size: 1 },
   opens: { g: 'ריצות ביחד', l: 'ריצות פתוחות, עם שותף ובלי', how: 'ריצות שהיו פתוחות לחברים והזמן שלהן עבר, לפי השבוע שבו היו. הגובה הוא כל הריצות.', many: (w) => (D.board ? [{ l: 'היה שותף', c: 1, v: w.map((x) => count(x, 'open_yes')) }, { l: 'בלי שותף', c: 0, v: w.map((x) => count(x, 'open') - count(x, 'open_yes')) }] : null), stack: true, look: 'cols', unit: 'ריצות', size: 2, lead: ([a, b]) => partLead(a, b, 'מהריצות הפתוחות היה שותף') },
   team: { g: 'ריצות ביחד', l: 'שניים, או יותר', how: 'ריצות ביחד שכבר היו, לפי מספר האנשים שהיו בהן. ריצה שכמה חברים סימנו נספרת פעם אחת. נספרות גם ריצות שהיית בהן, אם היה בהן עוד משתמש.', many: (w) => (D.board ? [{ l: 'שלושה ויותר', c: 1, v: w.map((x) => count(x, 'group')) }, { l: 'שניים', c: 5, v: w.map((x) => count(x, 'pair')) }] : null), stack: true, look: 'cols', unit: 'ריצות', size: 2, lead: ([a, b]) => partLead(a, b, 'מהריצות ביחד היו של יותר משניים') },
@@ -364,7 +369,7 @@ const PARTS_OF = {
   hours: { g: 'ריצות ביחד', l: 'באיזה חלק ביום רצים', how: 'ריצות שהיו פתוחות לחברים והזמן שלהן עבר. בוקר: 4 עד 11. צהריים: 11 עד 16. ערב: 16 עד 21. לילה: 21 עד 4.', split: splitHours, look: 'pie', unit: 'ריצות', size: 1 },
   top: { g: 'ריצות ביחד', l: 'מתי הכי הרבה רצים', how: 'שלושת הזמנים עם הכי הרבה ריצות שהיו פתוחות לחברים והזמן שלהן עבר. בוקר: 4 עד 11. צהריים: 11 עד 16. ערב: 16 עד 21. לילה: 21 עד 4.', draw: drawTop, size: 2 },
   times: { g: 'ריצות ביחד', l: 'כמה ריצות בכל יום', how: 'היום והשעה של ריצות שהיו פתוחות לחברים והזמן שלהן עבר.', draw: drawDays, size: 2 },
-  steps: { g: 'אנשים', l: 'איפה נתקעים', how: 'כל אדם נספר פעם אחת, לפי השלב הכי רחוק שהגיע אליו אי פעם. מי שהגיע לשלב נספר גם בכל השלבים שלפניו. האחוז: כמה מהשלב הקודם המשיכו. ״קבעו ריצה״: פתחו ריצה, ביקשו להצטרף לריצה של חבר, או אמרו כן להזמנה.', draw: drawSteps, size: 2, still: true },
+  steps: { g: 'אנשים', l: 'איפה נתקעים', how: 'כל אדם נספר פעם אחת, לפי השלב הכי רחוק שהגיע אליו אי פעם. מי שהגיע לשלב נספר גם בכל השלבים שלפניו. האחוז: כמה מהשלב הקודם המשיכו. ״קבעו ריצה״: פתחו ריצה, ביקשו להצטרף לריצה של חבר, או אמרו כן להזמנה. מי שיש לו ריצות ביומן ואין לו חבר נספר רק בשלב הראשון.', draw: drawSteps, size: 2, still: true },
   in: { g: 'אנשים', l: 'משתמשים', how: 'כל מי שבפנים, בלי החשבון שלך, בלי חשבון הבדיקה של Apple ובלי מי שסימנת ״לא לספור״.', now: () => inside().length, note: () => (pending().length ? `ועוד ${pending().length} מחכים` : 'נכון לעכשיו'), to: 'people' },
   grow: { g: 'אנשים', l: 'משתמשים לאורך זמן', how: 'כמה משתמשים היו בסוף כל שבוע, לפי היום שבו נכנסו. נספר רק מי שנמצא היום: מי שמחק חשבון או נחסם יורד גם מהשבועות הקודמים.', weeks: (w) => { const c = inside().map((p) => monday(p.approved_at ?? p.created_at)); return w.map((x) => c.filter((y) => y <= x).length); }, level: true, look: 'line', unit: 'אנשים', size: 2 },
   link: { g: 'אנשים', l: 'מאיפה מגיעים האימונים', how: 'כל משתמש נספר פעם אחת. מי שמחובר גם ל-Garmin וגם ל-Strava נספר ב-Garmin. Apple Health: כמה טלפונים דיווחו שחיברו, רק כשהסטטיסטיקה דולקת. הריצות עצמן מ-Apple Health לא נספרות באף מספר כאן, לפי הכללים של Apple, ולכן ״לא ידוע״ יכול להיות גם מי שמחובר ל-Apple Health וכיבה את הסטטיסטיקה.', split: splitLink, look: 'pie', unit: 'אנשים', size: 1, still: true },
@@ -729,7 +734,7 @@ R.usage = () => {
     ${versions.map((x) => { const r = cb[x]; return `<tr><td>${esc(x)}</td><td class="n">${r.n}</td>${['d1', 'd7', 'd30'].map((k) => `<td class="n">${r[k][1] ? `${r[k][0]} מתוך ${r[k][1]}` : '—'}</td>`).join('')}</tr>`; }).join('')}</tbody></table></div>
     <p class="mute small">נספר רק מכשיר שעבר מספיק זמן מאז הפעם הראשונה. המספר אנונימי ולא קשור לחשבון.</p>` : '<div class="empty">עוד אין נתונים</div>'}</div>
   <div class="section panel"><h2>כל הפעולות ${pick === 'all' ? '' : `בגרסה ${esc(pick)}`}</h2>
-    <p class="mute small">נספרים רק טלפונים שבהם ״סטטיסטיקה בלי שם״ דולקת. ${people().some((x) => x.usage_ok) ? `כרגע היא דולקת אצל ${people().filter((x) => x.usage_ok).length} מתוך ${people().length} אנשים. מי שעדיין בגרסה 1.0.0 נראה כאן ככבוי.` : 'אצל כמה אנשים היא דולקת יופיע כאן מגרסה 1.1.0.'}${D.events.some((e) => e.app_version === '1.0.0') ? ' גרסה 1.0.0 ספרה תכנון, בקשות, הצטרפויות וחיבור יומן יותר מפעם אחת, ולכן המספרים שלה גבוהים מדי. המספרים המדויקים נמצאים בדשבורדים.' : ''}</p>
+    <p class="mute small">נספרים רק טלפונים שבהם ״סטטיסטיקה בלי שם״ דולקת. ${people().some((x) => x.usage_ok) ? `כרגע היא דולקת אצל ${people().filter((x) => x.usage_ok).length} מתוך ${say(people().length, 'אדם אחד', 'אנשים')}. מי שעדיין בגרסה 1.0.0 נראה כאן ככבוי.` : 'אצל כמה אנשים היא דולקת יופיע כאן מגרסה 1.1.0.'}${D.events.some((e) => e.app_version === '1.0.0') ? ' גרסה 1.0.0 ספרה תכנון, בקשות, הצטרפויות וחיבור יומן יותר מפעם אחת, ולכן המספרים שלה גבוהים מדי. המספרים המדויקים נמצאים בדשבורדים.' : ''}</p>
     <div class="wide"><table><thead><tr><th>פעולה</th><th class="n">${pick === 'all' ? 'סה״כ' : esc(pick)}</th>${p ? `<th class="n">${esc(p)}</th>` : ''}<th class="n">למכשיר</th></tr></thead><tbody>
     ${[...Object.entries(EVENTS), ...Object.entries(EVENTS_NEXT).filter(([k]) => D.events.some((e) => e.event === k))].map(([k, l]) => `<tr><td>${l}</td><td class="n">${fmt(s[k])}</td>${p ? `<td class="n">${mixed(k, p) ? 'לא להשוואה' : fmt(q[k])}</td>` : ''}<td class="n">${fmt(s.perUser(k), 1)}</td></tr>`).join('')}
     </tbody></table></div></div>
@@ -825,7 +830,7 @@ const health = (x) => {
 /** What to ask of the person, for each trouble. Empty when nothing is needed. */
 const fix = (x) => { const [c, l] = health(x); return c === 'p-ok' || !x.garmin_since || l === 'מחכה לריצה ראשונה' ? '' : ({
   'החיבור פג': 'לבקש לנתק ולחבר שוב את Garmin בתוך Strive Together.',
-  'Garmin סירבה להיסטוריה': 'ריצות חדשות אמורות להגיע. כדי לקבל גם ריצות מהעבר, צריך לנתק, לחבר שוב, ולאשר לשתף היסטוריה במסך של Garmin.',
+  'Garmin סירבה להיסטוריה': 'ריצות חדשות אמורות להגיע. ריצות מהעבר מביאים בקובץ אחד מ-Garmin: בעמוד של Garmin בתוך Strive Together, ״להביא את ההיסטוריה שלי״.',
   'מחובר, שום ריצה לא הגיעה': 'לשאול אם רצו מאז החיבור, ואם השעון הסתנכרן עם Garmin Connect. אם כן, לנתק ולחבר שוב.',
   'שקט יותר משבועיים': 'אולי פשוט לא רצו. אם כן רצו, לבדוק שהשעון הסתנכרן עם Garmin Connect.' })[l] ?? ''; };
 R.sources = () => {
@@ -1204,7 +1209,7 @@ function personState(p) {
   const x = D.sources.find((y) => y.id === p.id), bye = D.leaving.find((y) => y.id === p.id), about = openReports().filter((r) => r.about === p.id).length, wrote = openReports().filter((r) => !r.about && r.reporter === p.id).length, todo = x ? fix(x) : '', sleepy = x && health(x)[1] === 'שקט יותר משבועיים', joined = daysSince(p.created_at), run = x?.last_run ? daysSince(x.last_run) : null;
   if (bye) return { k: 'bye', why: `החשבון יימחק ${bye.leave_after ? `ב-${day(bye.leave_after)}` : 'בקרוב'}`, todo: 'הבקשה הגיעה מתוך האפליקציה, והמחיקה קורית לבד.' };
   if (about) return { k: 'help', why: about === 1 ? 'דיווח פתוח על החשבון הזה' : `${about} דיווחים פתוחים על החשבון הזה`, todo: 'לקרוא ולהחליט תוך יממה.', key: 'לפתוח את הדיווחים', to: 'reports' };
-  if (todo && !sleepy) return { k: 'help', why: `Garmin: ${health(x)[1]}`, todo, key: 'לפרטי החיבור', to: 'sources' };
+  if (todo && !sleepy) return { k: 'help', why: health(x)[1].startsWith('Garmin') ? health(x)[1] : `Garmin: ${health(x)[1]}`, todo, key: 'לפרטי החיבור', to: 'sources' };
   if (wrote) return { k: 'help', why: 'משוב שמחכה לך', todo: 'לקרוא ולענות.', key: 'לפתוח את המשוב', to: 'reports' };
   if (run !== null && run <= 14) return { k: 'ok', why: `ריצה אחרונה ${inDays(run)}` };
   if (run === null && joined <= 14) return { k: 'fresh', why: `הצטרפות ${inDays(joined)}, עוד בלי ריצה` };
