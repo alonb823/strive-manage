@@ -6,8 +6,12 @@
 - To update: change the files here, then upload them again to the repo (GitHub → Add file → Upload files).
 - Data: Supabase tables app_versions, tasks, usage_events, profiles, project_costs, crash_reports, reports. Owner-only by row rules.
 - Live since 22.12.2026: the trial accounts were deleted (supabase/reset-2026-12-22.sql). Every person who signs up is counted, except the owner. Usage from versions marked as a test is not counted.
-- Six areas, chosen by the owner on 27.12.2026: Today, People (list, reports, invitations and leaving), Numbers (three dashboards and the tables), Work (progress, tasks), System (connections, crashes, costs), More (Apple's reviewer, ideas, versions, documents).
-- Today opens with the numbers in words (`summary` in app.js): one line for each subject, and each line opens its page. It says only what can be read from the numbers.
+- Six areas: Today, People (list, reports, invitations and leaving), Numbers (charts and tables), Versions (versions, tasks, progress), Ideas, System (connections, crashes, costs, documents, Apple's reviewer).
+- Today shows what waits for the owner (`waiting`), each row with a key to the exact place, and what changed since the visit before (`changed`). The last visit is kept on the device as counts and statuses only, never a name. The numbers in words (`summary`) are folded below.
+- People: one state for each person (`personState`): needs help, quiet, new, fine, leaving. "Quiet" is about runs that reached the server, because use of the app is anonymous. Blocking and "do not count" are inside the card of a person.
+- Versions: a card for each version, with what is still missing (`verNeed`) read from the table of features.
+- Ideas: one at a time. A chosen idea becomes a planned feature of a version (`placeIdea`); one that already exists is linked to its feature (`linkIdea`).
+- Each chart has one sentence above it (`verdict`), about whole weeks only. A red one also appears on Today (`redCharts`), unless its average is under 3 a week.
 - Reports say who was reported and by whom, and the person can be blocked there. "Not counted" (table owner_later) keeps the owner's own second account out of every number.
 - Numbers opens with one page of charts (`glance`, `START` in app.js): the funnel and the eleven charts chosen on 27.12.2026. Every other part waits under "להוסיף נתון". Counts stand beside every percent, because there are few people, and the week that has not ended is never compared with a whole one. The tables of each week and of use by version are on one page beside them.
 - Each dashboard can be edited: add, remove, move, resize, change the look, set a weekly goal. The list of parts is `PARTS_OF` in app.js; to add a number, add one entry there. The choice is kept in this browser and in the table owner_settings (035), so the phone and the computer show the same.

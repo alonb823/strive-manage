@@ -8,14 +8,14 @@ const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const USD = 3.2; // rough rate, totals only
 const VIEWS = {
-  overview: ['היום', 'סיכום המספרים, ומה מחכה לך'], progress: ['סטטוס התקדמות', 'איפה אנחנו, מה חסר, ומה הצעד הבא'], tasks: ['משימות', 'מה עושים עכשיו, ומה אחר כך'], ideas: ['רעיונות', 'מה אפשר להוסיף, מה אתה רוצה ומה אני מציע'], versions: ['גרסאות', 'מה שינינו, מה רצינו ללמוד ומה למדנו'],
+  overview: ['היום', 'מה מחכה לך, ומה השתנה'], progress: ['סטטוס התקדמות', 'איפה אנחנו, מה חסר, ומה הצעד הבא'], tasks: ['משימות', 'מה עושים עכשיו, ומה אחר כך'], ideas: ['רעיונות', 'מה אפשר להוסיף, מה אתה רוצה ומה אני מציע'], versions: ['גרסאות', 'מה שינינו, מה רצינו ללמוד ומה למדנו'],
   people: ['אנשים', 'מי בפנים, ומי צריך עזרה'], reports: ['דיווחים', 'מה דווח, על מי, ומה עושים'], review: ['בודק Apple', 'האם נכנס, ומה כבר ניסה'], invites: ['הזמנות ועוזבים', 'מי הזמין את מי, ומי ביקש למחוק חשבון'],
   glance: ['גרפים', 'הסיכום, המשפך והגרפים שבחרת'],
   usage: ['טבלאות', 'הפעילות בכל שבוע, והשימוש לפי גרסה'], sources: ['חיבורים', 'מה מחובר, מה הגיע ומתי'], crashes: ['תקלות', 'קריסות אנונימיות לפי גרסה'], costs: ['עלויות', 'כמה זה עולה בחודש, וכמה לכל משתמש'], docs: ['מסמכים', 'קבצים פרטיים. נשמרים בשרת ונפתחים רק לך'],
 };
-/** The side menu has six areas. Five of them have parts, picked at the top of the page. The last one holds what is needed only now and then. */
-const AREA = { people: ['people', 'reports', 'invites'], numbers: ['glance', 'usage'], work: ['progress', 'tasks'], system: ['sources', 'crashes', 'costs'], more: ['review', 'ideas', 'versions', 'docs'] };
-const AREA_NAME = { people: 'אנשים', numbers: 'מספרים', work: 'עבודה', system: 'מערכת', more: 'עוד' };
+/** The side menu has six areas. Most of them have parts, picked at the top of the page. What is needed only now and then (documents, Apple's reviewer) is under the system. */
+const AREA = { people: ['people', 'reports', 'invites'], numbers: ['glance', 'usage'], versions: ['versions', 'tasks', 'progress'], ideas: ['ideas'], system: ['sources', 'crashes', 'costs', 'docs', 'review'] };
+const AREA_NAME = { people: 'אנשים', numbers: 'מספרים', versions: 'גרסאות', ideas: 'רעיונות', system: 'מערכת' };
 const areaOf = (v) => Object.keys(AREA).find((a) => AREA[a].includes(v)) ?? v;
 const BY_VERSION = ['usage', 'versions', 'crashes'];
 const STATUS = [['idea', 'רעיון'], ['planned', 'מתוכנן'], ['doing', 'בעבודה'], ['waiting', 'מחכה'], ['done', 'יצא']];
@@ -25,7 +25,7 @@ const EVENTS = { opened: 'ימי שימוש', planned_run: 'ריצות שתוכ�
 const EVENTS_NEXT = { ran_together: 'ימים שרצו עם מישהו', invited: 'פתחו WhatsApp כדי להזמין', link_asked: 'בקשות חברות מקישור', connected_health: 'חיבורי Apple Health', joined_from_home: 'הצטרפו מההמלצה במסך הבית' };
 /** Version 1.0.0 counted these again each time the app was opened, so its numbers are too high and are never compared with another version. */
 const TOO_HIGH = ['planned_run', 'asked_to_join', 'joined', 'connected_calendar', 'invited'], mixed = (k, p) => TOO_HIGH.includes(k) && [pick, p].includes('1.0.0');
-let D = { versions: [], tasks: [], events: [], profiles: [], costs: [], crashes: [], reports: [], garmin: 0, sources: [], invites: [], leaving: [], weeks: [], anon: [], reviewers: [], codeUntil: null, later: [], docs: [], strava: null, board: null, feats: { list: [], by: {}, at: {} } }, view = 'overview', pick = 'all', board = 'now', me = null;
+let D = { versions: [], tasks: [], events: [], profiles: [], costs: [], crashes: [], reports: [], garmin: 0, sources: [], invites: [], leaving: [], weeks: [], anon: [], reviewers: [], codeUntil: null, later: [], docs: [], strava: null, board: null, feats: { list: [], by: {}, at: {} } }, view = 'overview', pick = 'all', board = '', me = null;
 
 const today = () => new Date().toLocaleDateString('sv-SE'); // the day here, not in London
 const toast = (t) => { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => (el.hidden = true), 2600); };
@@ -89,7 +89,7 @@ document.addEventListener('visibilitychange', () => {
 });
 /** Nothing stays on the page behind the lock: the numbers and names are removed, and read again after opening. */
 const EMPTY = () => ({ versions: [], tasks: [], events: [], profiles: [], costs: [], crashes: [], reports: [], garmin: 0, sources: [], invites: [], leaving: [], weeks: [], anon: [], reviewers: [], codeUntil: null, later: [], docs: [], strava: null, board: null, feats: { list: [], by: {}, at: {} } });
-function wipe() { D = EMPTY(); $('#app').hidden = true; $('#view').innerHTML = ''; $('#track').innerHTML = ''; $('#who').textContent = ''; badge(0); dropFiles(); shutFeat(); }
+function wipe() { D = EMPTY(); since = null; $('#app').hidden = true; $('#view').innerHTML = ''; $('#track').innerHTML = ''; $('#who').textContent = ''; badge(0); dropFiles(); shutFeat(); }
 function gate(msg) { isOpen = false; me = null; wipe(); $('#gate').hidden = false; $('#gate-msg').textContent = msg; }
 $('#signin').onclick = async () => {
   sessionStorage.setItem('strive.fresh', '1');
@@ -134,6 +134,7 @@ async function load() {
   realOnly();
   const wait = pending().length; badge(wait + openReports().length);
   $('#stale').hidden = !failed; $('#stale').textContent = failed ? 'חלק מהנתונים לא נטענו. אפשר ללחוץ על רענון.' : '';
+  if (!failed) remember();
   if (!failed) $('#read-at').textContent = `עודכן ${new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}`;
   if (pick !== 'all' && !versions.some((v) => v.version === pick) && !feats.by[pick]) pick = 'all';
   return !failed;
@@ -193,7 +194,7 @@ const fmt = (x, digits = 0) => (Number.isFinite(x) ? x.toLocaleString('he-IL', {
 // ---------- the version track ----------
 function track() {
   const nodes = [`<button class="node all ${pick === 'all' ? 'on' : ''}" data-v="all"><span class="dot"></span><span class="v">הכול</span><span class="d">כל הגרסאות</span></button>`]
-    .concat((view === 'versions' ? withPlanned() : sorted()).map((v) => `<button class="node ${v.planned ? 'planned' : ''} ${v.stage === 'store' ? 'store' : ''} ${pick === v.version ? 'on' : ''}" data-v="${esc(v.version)}" aria-pressed="${pick === v.version}"><span class="dot"></span><span class="v">${esc(v.version)}</span><span class="d">${v.planned ? 'מתוכננת' : !v.released && D.feats.at[v.version]?.sent ? `נשלחה ${day(D.feats.at[v.version].sent)}` : v.stage === 'store' && !v.released ? 'בדרך לחנות' : `${v.stage === 'store' ? 'חנות' : 'בדיקה'}${v.released ? `, ${day(v.released)}` : ''}`}</span></button>`));
+    .concat(sorted().map((v) => `<button class="node ${v.stage === 'store' ? 'store' : ''} ${pick === v.version ? 'on' : ''}" data-v="${esc(v.version)}" aria-pressed="${pick === v.version}"><span class="dot"></span><span class="v">${esc(v.version)}</span><span class="d">${!v.released && D.feats.at[v.version]?.sent ? `נשלחה ${day(D.feats.at[v.version].sent)}` : v.stage === 'store' && !v.released ? 'בדרך לחנות' : `${v.stage === 'store' ? 'חנות' : 'בדיקה'}${v.released ? `, ${day(v.released)}` : ''}`}</span></button>`));
   $('#track').innerHTML = nodes.join('');
   $('#track').querySelectorAll('.node').forEach((b) => (b.onclick = () => { pick = b.dataset.v; show(view); }));
 }
@@ -202,11 +203,11 @@ function show(v) {
   const to = VIEWS[v] ? v : 'overview'; if (to !== view) { if (editing) { conf = readConf(JSON.parse(editing)); editing = null; toast('השינויים בדשבורד לא נשמרו'); } week = null; more = null; how = false; }
   view = to; if (view !== 'versions' && pick !== 'all' && !D.versions.some((x) => x.version === pick)) pick = 'all'; const area = areaOf(view), parts = AREA[area] ?? [];
   document.querySelectorAll('.nav').forEach((b) => { const on = b.dataset.area === area; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
-  $('#title').textContent = AREA_NAME[area] ?? VIEWS[view][0]; $('#sub').textContent = pick === 'all' || !BY_VERSION.includes(view) ? '' : `גרסה ${pick}`;
+  $('#title').textContent = AREA_NAME[area] ?? VIEWS[view][0]; $('#sub').textContent = pick === 'all' || view === 'versions' || !BY_VERSION.includes(view) ? '' : `גרסה ${pick}`;
   const tag = { invites: D.leaving.length, reports: openReports().length, people: pending().length, ideas: ideas().filter((x) => !x.verdict).length, versions: unread().length };
-  $('#parts').hidden = !parts.length; $('#parts').innerHTML = parts.map((p) => `<button class="part ${p === view ? 'on' : ''}" data-part="${p}" title="${VIEWS[p][1]}" aria-pressed="${p === view}">${VIEWS[p][0]}${tag[p] ? ` (${tag[p]})` : ''}</button>`).join('');
+  $('#parts').hidden = parts.length < 2; $('#parts').innerHTML = parts.map((p) => `<button class="part ${p === view ? 'on' : ''}" data-part="${p}" title="${VIEWS[p][1]}" aria-pressed="${p === view}">${VIEWS[p][0]}${tag[p] ? ` (${tag[p]})` : ''}</button>`).join('');
   document.querySelectorAll('.part').forEach((b) => (b.onclick = () => show(b.dataset.part)));
-  $('#track-box').hidden = !BY_VERSION.includes(view) || (view !== 'versions' && !D.events.length && !D.crashes.length); track(); $('#view').innerHTML = R[view](); [...document.querySelectorAll('#view .primary')].slice(1).forEach((b) => b.classList.replace('primary', 'soft')); (W[view] ?? (() => {}))(); // one strong key on a page
+  $('#track-box').hidden = !BY_VERSION.includes(view) || view === 'versions' || (!D.events.length && !D.crashes.length); track(); $('#view').innerHTML = R[view](); [...document.querySelectorAll('#view .primary')].slice(1).forEach((b) => b.classList.replace('primary', 'soft')); (W[view] ?? (() => {}))(); // one strong key on a page
 }
 
 const R = {}, W = {};
@@ -247,14 +248,42 @@ async function putDoc(id, f) {
 }
 
 // ---------- overview ----------
-/** Everything that waits for the owner. Each card says who and what, and its key goes to the place where it is done. */
+/** Everything that waits for the owner, and nothing that takes care of itself. Each row says who and what, and its key opens the exact place: a report, the card of one person, or a page. */
 function waiting() {
-  const out = [], add = (title, text, key, to, main) => out.push({ title, text, key, to, main });
-  for (const x of openReports()) add(x.about ? `דיווח על ${nameOf(x.about)}` : 'משוב חדש', `״${cut(x.text)}״, ${ago(x.created_at)}`, 'לפתוח', 'reports', true);
-  for (const p of pending()) add(`${p.name || 'בלי שם'} מחכה לאישור`, `נרשם ${ago(p.created_at)}`, 'לפתוח', 'people', true);
-  for (const x of D.sources.filter((y) => y.garmin_since && fix(y))) add(`Garmin של ${x.name || 'בלי שם'}: ${health(x)[1]}`, `מחובר מ-${day(x.garmin_since)}`, 'מה לעשות', 'sources');
-  if (D.crashes.some((c) => fresh(c.created_at))) add('היו קריסות השבוע', say(D.crashes.filter((c) => fresh(c.created_at)).length, 'דוח אחד', 'דוחות'), 'לפתוח', 'crashes');
-  if (D.leaving.length) add('חשבונות שביקשו מחיקה', `${D.leaving.length}. נמחקים לבד אחרי 30 יום`, 'לראות', 'invites');
+  const out = [], add = (title, text, key, to, more) => out.push({ title, text, key, to, ...more });
+  for (const x of openReports()) add(x.about ? `דיווח על ${nameOf(x.about)}` : `משוב${x.reporter ? ` מ${nameOf(x.reporter)}` : ''}`, `״${cut(x.text)}״, ${ago(x.created_at)}`, 'לפתוח', 'reports', { main: true });
+  for (const p of pending()) add(`${full(p)}: בקשת הצטרפות`, `${ago(p.created_at)}`, 'לפתוח', 'people', { main: true });
+  for (const p of people().filter((y) => y.status === 'approved')) { const s = personState(p); if (s.to === 'sources') add(full(p), s.why, 'מה לעשות', 'people', { who: p.id }); }
+  const c = D.crashes.filter((x) => fresh(x.created_at)).length; if (c) add('קריסות השבוע', say(c, 'דוח אחד', 'דוחות'), 'לפתוח', 'crashes');
+  for (const x of redCharts()) add(PARTS_OF[x.k].l, x.h.replace(/<[^>]+>/g, ''), 'לראות את הגרף', 'glance', { chart: x.k });
+  const i = ideas().filter((t) => !t.verdict).length; if (i) add('רעיונות בלי החלטה', say(i, 'רעיון אחד', 'רעיונות'), 'לעבור עליהם', 'ideas');
+  return out;
+}
+/** What changed since the visit before this one. On this device only, and without a name: how much there was then, and the status of each feature. */
+const SEEN = 'strive.seen', APART = 36e5; // less than an hour between two readings is one visit
+let since = null;
+const snapshot = () => ({ at: Date.now(), week: lastWeeks(1)[0], n: Object.fromEntries(['planned', 'joined', 'runs_in', 'friendships'].map((k) => [k, fromWeeks(k)(lastWeeks(1))[0]])), v: Object.fromEntries(featVersions().map((v) => [v, { l: verState(v).l, s: Object.fromEntries(D.feats.list.map((f) => [f.id, featOf(v, f.id).s])) }])) });
+function remember() {
+  let was = null; try { was = JSON.parse(store.get(SEEN) ?? 'null'); } catch { /* a broken note is as good as none */ }
+  const ok = (x) => x && Number.isFinite(x.at) && x.at <= Date.now() && typeof x.n === 'object' && typeof x.v === 'object' && x.n && x.v; if (!ok(was?.last)) was = null;
+  since = was ? (Date.now() - was.last.at > APART ? was.last : ok(was.since) ? was.since : null) : null;
+  store.set(SEEN, JSON.stringify({ since, last: snapshot() }));
+}
+function changed() {
+  const out = [], from = since?.at ?? Date.now() - 7 * 864e5, later = (d) => d && new Date(d).getTime() > from, add = (l, text, to, more) => out.push({ l, text, to, ...more });
+  const came = people().filter((p) => p.status === 'approved' && later(p.created_at)); if (came.length) add('אנשים', `${say(came.length, 'הצטרפות אחת', 'הצטרפויות')}: ${came.slice(0, 4).map((p) => p.name || 'בלי שם').join(', ')}${came.length > 4 ? ` ועוד ${came.length - 4}` : ''}`, 'people');
+  if (since) {
+    const weeks = lastWeeks(26).filter((w) => w >= since.week), more = (k) => Math.max(0, fromWeeks(k)(weeks).reduce((a, x) => a + x, 0) - Number(since.n[k] ?? 0));
+    const runs = [[more('planned'), 'ריצה אחת נפתחה', 'ריצות נפתחו'], [more('joined'), 'הצטרפות אחת לריצה', 'הצטרפויות לריצות'], [more('runs_in'), 'ריצה אחת הגיעה לשרת', 'ריצות הגיעו לשרת']].filter((x) => x[0]).map(([n, one, many]) => say(n, one, many)); if (runs.length) add('ריצות', runs.join(', '), 'glance');
+    const pals = more('friendships'); if (pals) add('חברויות', say(pals, 'חברות חדשה אחת', 'חברויות חדשות'), 'glance');
+    for (const v of featVersions().reverse()) {
+      const old = since.v[v]; if (!old) { add(`גרסה ${v}`, 'נוספה', 'versions', { v }); continue; }
+      const moved = D.feats.list.filter((f) => (old.s?.[f.id] ?? 'none') !== featOf(v, f.id).s), l = verState(v).l, words = [old.l !== l && l, moved.length && `${moved.slice(0, 2).map((f) => `${f.n}: ${FEAT[featOf(v, f.id).s]?.[0] ?? 'ירד'}`).join(', ')}${moved.length > 2 ? `, ועוד ${moved.length - 2}` : ''}`].filter(Boolean);
+      if (words.length) add(`גרסה ${v}`, words.join('. '), 'versions', { v });
+    }
+  }
+  const c = D.crashes.filter((x) => later(x.created_at)).length; if (c) add('תקלות', say(c, 'קריסה אחת', 'קריסות'), 'crashes');
+  if (D.leaving.length) add('עוזבים', say(D.leaving.length, 'חשבון אחד יימחק לבד', 'חשבונות יימחקו לבד'), 'invites');
   return out;
 }
 /** Lists of changes the owner has not approved yet. Counted beside the page's name, not on the opening page. */
@@ -283,21 +312,24 @@ function summary() {
 /** The first thing in the app and on the first dashboard: the answer, and under it the summary. Each line opens the page it talks about. */
 /** Counts are bold, so the eye finds them. A length of time (\u05d1-7 days) is not a count. */
 const strong = (t) => t.replace(/(^|[ ₪(])(\d[\d,.]*\d|\d)(?=[ .,%]|$)/g, '$1<strong>$2</strong>');
-const summaryCard = () => { const a = answer('glance'), g = inside().length; return `<div class="answer sum"><p class="say">${a.t}</p>${g ? `<p>${a.s}</p>` : ''}<ul>${summary().map((x) => `<li><button data-go="${x.to}"><span>${x.l}</span><b>${strong(x.text)}</b></button></li>`).join('')}</ul></div>`; };
-const funnel = () => (inside().length || !D.board ? drawSteps() : '<p class="calm">יופיע כשייכנס המשתמש הראשון.</p>');
+const summaryList = () => `<ul class="news">${summary().map((x) => `<li><button data-go="${x.to}"><span class="mute">${x.l}</span><span>${strong(x.text)}</span></button></li>`).join('')}</ul>`;
+const sinceWords = () => { if (!since) return 'ב-7 הימים האחרונים'; const n = daysSince(since.at), h = new Date(since.at).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }); return `מאז הביקור הקודם, ${n === 0 ? 'היום' : n === 1 ? 'אתמול' : day(since.at)} ב-${h}`; };
 R.overview = () => {
-  const wait = waiting(), news = people().filter((p) => fresh(p.created_at)).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  const wait = waiting(), news = changed(), top = !wait.length ? 'אין כרגע שום דבר שמחכה לך.' : `${say(wait.length, 'דבר אחד מחכה לך', 'דברים מחכים לך')}.`;
   return `
-  <div class="today"><div>
-    ${summaryCard()}
-    <h2 class="${wait.length ? 'due' : ''}">מחכה לך${wait.length ? ` (${wait.length})` : ''}</h2>
-    <div class="panel">${wait.length ? `<ul class="asks">${wait.map((x) => `<li class="ask"><div><b>${esc(x.title)}</b><p class="mute">${esc(x.text)}</p></div><button class="${x.main ? 'primary' : 'soft'}" data-go="${x.to}">${x.key}</button></li>`).join('')}</ul>` : '<p class="calm">אין כרגע שום דבר שמחכה לך.</p>'}</div>
-  </div><div>
-    <h2>איפה נתקעים</h2><div class="panel">${funnel()}</div>
-    <h2>נרשמו השבוע</h2><div class="panel">${news.length ? `<ul class="plain lines">${news.slice(0, 6).map((p) => `<li><span>${esc(p.name || 'בלי שם')}</span><span class="mute small">${ago(p.created_at)}</span></li>`).join('')}</ul>${news.length > 6 ? `<p class="mute small">ועוד ${news.length - 6}</p>` : ''}` : '<p class="calm">אף אחד עדיין.</p>'}</div>
-  </div></div>`;
+  <p class="folk-say">${top}</p>
+  ${wait.length ? `<ul class="asks panel">${wait.map((x) => `<li class="ask"><div><b>${esc(x.title)}</b><p class="mute">${esc(x.text)}</p></div><button class="${x.main ? 'primary' : 'soft'}" ${x.who ? `data-person="${esc(x.who)}"` : x.chart ? `data-chart="${x.chart}"` : `data-go="${x.to}"`}>${x.key}</button></li>`).join('')}</ul>` : ''}
+  <h2 class="section">מה השתנה <span class="mute small">${sinceWords()}</span></h2>
+  <div class="panel">${news.length ? `<ul class="news">${news.map((x) => `<li><button data-go="${x.to}" ${x.v ? `data-of-version="${esc(x.v)}"` : ''}><span class="mute">${esc(x.l)}</span><span>${esc(x.text)}</span></button></li>`).join('')}</ul>` : '<p class="calm">שום דבר לא השתנה.</p>'}</div>
+  <details class="section panel fold"><summary><span>המספרים בקצרה</span></summary>${summaryList()}</details>`;
 };
-W.overview = () => goLinks();
+W.overview = () => {
+  goLinks(); document.querySelectorAll('[data-of-version]').forEach((b) => (b.onclick = () => { pick = b.dataset.ofVersion; show('versions'); scrollTo(0, 0); }));
+  document.querySelectorAll('[data-chart]').forEach((b) => (b.onclick = () => openChart(b.dataset.chart)));
+  document.querySelectorAll('[data-person]').forEach((b) => (b.onclick = () => { show('people'); scrollTo(0, 0); openPerson(b.dataset.person); }));
+};
+/** Opens the charts at one of them, unfolded, with a mark around it. */
+function openChart(k) { const x = conf.boards.glance.find((y) => y.m === k); if (x?.shut) { delete x.shut; saveConf(); } show('glance'); const el = document.querySelector(`[data-part-of="${k}"]`); if (el) { el.classList.add('found'); el.scrollIntoView({ block: 'center' }); } }
 const goLinks = () => document.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => { show(b.dataset.go); scrollTo(0, 0); }));
 
 // ---------- dashboards: three pages, each a list of parts the owner picks, orders and resizes ----------
@@ -323,7 +355,7 @@ const PARTS_OF = {
   joined: { g: 'ריצות ביחד', unit: 'הצטרפויות', l: 'הצטרפו לריצה', how: 'בקשות מהשבוע שקיבלו כן, והזמנות מהשבוע שאמרו להן כן.', weeks: fromWeeks('joined'), sum: true },
   flow: { g: 'ריצות ביחד', l: 'מריצה פתוחה להצטרפות', how: 'שלושה מספרים לכל שבוע: ריצות חדשות שנפתחו לחברים, כמה פעמים רצו להצטרף, וכמה הצטרפויות אושרו. הם לא חלקים של אותו שלם, כי לריצה אחת יכולות להיות כמה בקשות.', many: (w) => [['נפתחו', 1, 'planned'], ['רצו להצטרף', 2, 'asked'], ['הצטרפו', 3, 'joined']].map(([l, c, k]) => ({ l, c, v: PARTS_OF[k].weeks(w) })), look: 'line', unit: 'כמות', size: 2 },
   open: { g: 'ריצות ביחד', l: 'מה קורה לריצה פתוחה', how: 'ריצות שהיו פתוחות לחברים והזמן שלהן עבר, מחולקות לשלוש: היה שותף שאושר ולא ביטל, מישהו רצה להצטרף אבל לא היה שותף בסוף, או שאף אחד לא ביקש.', split: splitOpen, look: 'pie', unit: 'ריצות', size: 1 },
-  opens: { g: 'ריצות ביחד', l: 'ריצות פתוחות, עם שותף ובלי', how: 'ריצות שהיו פתוחות לחברים והזמן שלהן עבר, לפי השבוע שבו היו. הגובה הוא כל הריצות.', many: (w) => (D.board ? [{ l: 'היה שותף', c: 1, v: w.map((x) => count(x, 'open_yes')) }, { l: 'בלי שותף', c: 0, v: w.map((x) => count(x, 'open') - count(x, 'open_yes')) }] : null), stack: true, look: 'cols', unit: 'ריצות', size: 2 },
+  opens: { g: 'ריצות ביחד', l: 'ריצות פתוחות, עם שותף ובלי', how: 'ריצות שהיו פתוחות לחברים והזמן שלהן עבר, לפי השבוע שבו היו. הגובה הוא כל הריצות.', many: (w) => (D.board ? [{ l: 'היה שותף', c: 1, v: w.map((x) => count(x, 'open_yes')) }, { l: 'בלי שותף', c: 0, v: w.map((x) => count(x, 'open') - count(x, 'open_yes')) }] : null), stack: true, look: 'cols', unit: 'ריצות', size: 2, lead: ([a, b]) => partLead(a, b, 'מהריצות הפתוחות היה שותף') },
   team: { g: 'ריצות ביחד', l: 'שניים, או יותר', how: 'ריצות ביחד שכבר היו, לפי מספר האנשים שהיו בהן. ריצה שכמה חברים סימנו נספרת פעם אחת. נספרות גם ריצות שהיית בהן, אם היה בהן עוד משתמש.', many: (w) => (D.board ? [{ l: 'שלושה ויותר', c: 1, v: w.map((x) => count(x, 'group')) }, { l: 'שניים', c: 5, v: w.map((x) => count(x, 'pair')) }] : null), stack: true, look: 'cols', unit: 'ריצות', size: 2, lead: ([a, b]) => partLead(a, b, 'מהריצות ביחד היו של יותר משניים') },
   home: { g: 'ריצות ביחד', l: 'הצטרפו מההמלצה במסך הבית', how: `מכל ההצטרפויות לריצה של חבר, כמה התחילו בלחיצה על ההמלצה שבמסך הבית. זה מראה מאיפה הגיעו, ולא מוכיח שבלי ההמלצה לא היו רצים. ${CONSENT}`, many: manyHome, stack: true, look: 'cols', unit: 'הצטרפויות', size: 2, lead: ([a, b]) => partLead(a, b, 'מההצטרפויות התחילו בהמלצה'), empty: 'יתחיל להתמלא אחרי עדכון של אפליקציית המשתמשים' },
   plans: { g: 'אנשים', l: 'איך מכניסים ריצות ליומן', how: 'כל משתמש נספר פעם אחת, לפי הריצות שחברים יכולים לראות. ״מהיומן שבטלפון״: ריצות שהאפליקציה קראה מיומן Google או Apple. מי שחיבר יומן ועוד אין בו ריצה נמצא ב״עוד לא קבעו״.', split: splitPlans, look: 'pie', unit: 'אנשים', size: 2, still: true },
@@ -437,9 +469,9 @@ const weekX = (weeks) => weeks.map((w, i) => ({ t: i === weeks.length - 1 ? 'ה�
 function lead(k, v) { const p = PARTS_OF[k], base = baseOf(k, v); if (v.length < 2 || !v.some(Boolean)) return ''; if (p.level) { const d = v.at(-1) - v[0]; return d ? `<b class="tone k${d > 0 ? 1 : 3}">${d > 0 ? '▲' : '▼'} ${fmt(Math.abs(d))}</b> ${d > 0 ? 'יותר' : 'פחות'} מאשר לפני ${v.length - 1} שבועות` : `אותו מספר כמו לפני ${v.length - 1} שבועות`; } return base === null ? 'הצבעים והקו יופיעו אחרי שלושה שבועות מלאים' : ''; }
 function chart(k, look, weeks, at) {
   const p = PARTS_OF[k], v = series(k, weeks); if (!v) return wait35;
-  const say = lead(k, v); return `${say ? `<p class="was">${say}</p>` : ''}${figure({ x: weekX(weeks), s: [{ l: p.level ? p.unit ?? p.l : p.l, c: 1, v }], look, unit: p.unit, goal: conf.goals[k] ?? 0, at, open: !p.level, ...(p.level ? {} : { tones: look === 'cols' ? tonesOf(k, v) : null, mean: baseOf(k, v) ?? 0 }) })}`;
+  return `${figure({ x: weekX(weeks), s: [{ l: p.level ? p.unit ?? p.l : p.l, c: 1, v }], look, unit: p.unit, goal: conf.goals[k] ?? 0, at, open: !p.level, ...(p.level ? {} : { tones: look === 'cols' ? tonesOf(k, v) : null, mean: baseOf(k, v) ?? 0 }) })}`;
 }
-const manyChart = (p, look, weeks, at) => { const s = p.many(weeks); return s ? (look === 'table' ? `<div class="wide short"><table><thead><tr><th>שבוע מ-</th>${s.map((y) => `<th class="n">${y.l}</th>`).join('')}</tr></thead><tbody>${weeks.map((w, i) => `<tr><td>${i === weeks.length - 1 ? 'השבוע, עד עכשיו' : day(w)}</td>${s.map((y) => `<td class="n">${fmt(y.v[i])}</td>`).join('')}</tr>`).reverse().join('')}</tbody></table></div>` : `${p.lead ? `<p class="was">${p.lead(s)}</p>` : ''}${figure({ x: weekX(weeks), s, look, stack: p.stack, unit: p.unit, at, open: true, empty: p.empty })}`) : wait35; };
+const manyChart = (p, look, weeks, at) => { const s = p.many(weeks); return s ? (look === 'table' ? `<div class="wide short"><table><thead><tr><th>שבוע מ-</th>${s.map((y) => `<th class="n">${y.l}</th>`).join('')}</tr></thead><tbody>${weeks.map((w, i) => `<tr><td>${i === weeks.length - 1 ? 'השבוע, עד עכשיו' : day(w)}</td>${s.map((y) => `<td class="n">${fmt(y.v[i])}</td>`).join('')}</tr>`).reverse().join('')}</tbody></table></div>` : `${figure({ x: weekX(weeks), s, look, stack: p.stack, unit: p.unit, at, open: true, empty: p.empty })}`) : wait35; };
 /** Whole percents that always add up to 100: what is left goes to the parts that lost most in the rounding. */
 function whole(l) { const f = l.map((x) => Math.floor(x * 100 + 1e-9)), by = l.map((x, i) => [x * 100 - f[i], i]).sort((a, b) => b[0] - a[0]); for (let i = 0, left = 100 - f.reduce((a, x) => a + x, 0); i < left; i++) f[by[i % by.length][1]]++; return f; }
 /** One whole and its parts: a pie with the whole in its middle, the count of each part beside its name. */
@@ -479,12 +511,41 @@ function brief(k, weeks) {
   const p = PARTS_OF[k], end = weeks.length - 2; if (p.now) return p.now();
   if (k === 'steps') { const f = way(); return f?.[0].n ? `<b class="tone k${rate(f.at(-1).n, f[0].n)}">${Math.round((f.at(-1).n / f[0].n) * 100)}%</b> רצו ביחד` : ''; }
   if (k === 'met') { const m = returning().met; return m?.of ? `<b class="tone k${rate(m.back, m.of)}">${fmt(m.back)} מתוך ${fmt(m.of)}</b> חזרו` : ''; }
-  if (k === 'days' || k === 'heat') { if (!D.board) return ''; const l = DAYS.flatMap((d, i) => PARTS.map(([q], j) => ({ t: `${i === 6 ? 'שבת' : `יום ${d}`}, ${q}`, n: timeOf(weeks, i, j) }))).reduce((a, x) => (x.n > a.n ? x : a), { n: 0 }); return l.n ? `הכי הרבה: ${l.t}` : ''; }
+  if (k === 'days') return verdict(k, weeks)?.h ?? ''; // the same words folded and open
+  if (k === 'heat') { if (!D.board) return ''; const l = DAYS.flatMap((d, i) => PARTS.map(([q], j) => ({ t: `${i === 6 ? 'שבת' : `יום ${d}`}, ${q}`, n: timeOf(weeks, i, j) }))).reduce((a, x) => (x.n > a.n ? x : a), { n: 0 }); return l.n ? `הכי הרבה: ${l.t}` : ''; }
   if (p.weeks) { const v = series(k, weeks); return !v || !v.some(Boolean) ? '' : p.level ? `<b>${fmt(v.at(-1))}</b> עכשיו` : `<b class="tone k${tonesOf(k, v)[end]}">${fmt(v[end])}</b> בשבוע שעבר`; }
   if (p.many) { const l = p.many(weeks); return !l ? '' : p.lead ? p.lead(l) : p.stack && l.some((y) => y.v[end]) ? `<b>${fmt(l.reduce((a, y) => a + y.v[end], 0))}</b> בשבוע שעבר` : ''; }
   if (p.split) { const l = p.split(weeks), all = l?.reduce((a, x) => a + x.n, 0), top = all && l.reduce((a, x) => (x.n > a.n ? x : a)); return top ? `${esc(top.l)} <b>${Math.round((top.n / all) * 100)}%</b>` : ''; }
   return '';
 }
+const ONE = { אנשים: 'אדם אחד', חברויות: 'חברות אחת', טלפונים: 'טלפון אחד', ריצות: 'ריצה אחת', אימונים: 'אימון אחד', הצטרפויות: 'הצטרפות אחת', בקשות: 'בקשה אחת', פרגונים: 'פרגון אחד', תגובות: 'תגובה אחת', קריסות: 'קריסה אחת', דיווחים: 'דיווח אחד', 'ק״מ': 'ק״מ אחד' };
+/** What a chart says, in one short sentence above it: { h: the sentence, tone: its colour, small: too few to act on }. Whole weeks only, and never a guess at the reason. Nothing when there is nothing to say yet. */
+function verdict(k, weeks) {
+  const p = PARTS_OF[k], end = weeks.length - 2, chip = (t, x) => `<b class="tone k${t}">${x}</b>`, much = (n, unit) => (n === 1 ? ONE[unit] ?? `1 ${unit}` : n ? `${fmt(n)} ${unit}` : `אין ${unit}`);
+  if (k === 'steps') { const s = D.board || way() ? stuck() : null; if (!s) return null; const t = rate(s.got, s.of); return { h: `השלב שכדאי לחזק: ${s.name}. ${chip(t, `${fmt(s.got)} מתוך ${fmt(s.of)}`)} ${way() ? 'המשיכו אליו' : 'הגיעו אליו'}`, tone: t }; }
+  if (k === 'met') { const { n, met: a, alone: b } = returning(); if (!n) return null; if (a.of < 3 || b.of < 3) return { h: 'עוד מוקדם לדעת אם ריצה עם חבר מחזירה לאפליקציה', tone: 0 }; const x = Math.round((a.back / a.of) * 100), y = Math.round((b.back / b.of) * 100); return { h: `${x > y ? 'מי שרצו עם חבר חוזרים יותר' : x < y ? 'מי שרצו עם חבר חוזרים פחות' : 'אין הבדל בין מי שרצו עם חבר לאחרים'}: ${chip(0, `${x}%`)} לעומת ${y}%`, tone: 0 }; }
+  if (k === 'back' || k === 'curve') return returning().n ? { h: answer('back').t, tone: 0 } : null;
+  if (k === 'days' || k === 'times') { // the tallest day of the chart, and the busiest part of a day over all of them: two separate things
+    if (!D.board) return null; const n = DAYS.map((_, d) => PARTS.map((_, q) => timeOf(weeks, d, q))), v = n.map((r) => r.reduce((a, x) => a + x, 0)), part = PARTS.map((_, q) => n.reduce((a, r) => a + r[q], 0)), top = Math.max(...v), high = Math.max(...part); if (!top) return null;
+    const days = v.flatMap((x, d) => (x === top ? [d === 6 ? 'שבת' : `יום ${DAYS[d]}`] : [])), times = part.flatMap((x, q) => (x === high ? [PARTS[q][0]] : []));
+    return { h: `${days.length < 3 ? `היום החזק: ${days.join(' ו')}` : 'אין יום אחד שבולט'}. ${times.length === 1 ? `השעות החזקות: ${times[0]}` : 'אין שעה שבולטת'}`, tone: 0 };
+  }
+  if (['heat', 'top'].includes(k)) { const t = brief('heat', weeks); return t ? { h: t.replace('הכי הרבה:', 'הכי הרבה ריצות:').replace(', ', ' ב'), tone: 0 } : null; }
+  if (p.weeks) {
+    const v = series(k, weeks); if (!v || !v.some(Boolean) || end < 0) return null; if (p.level) { const t = lead(k, v); return t ? { h: t, tone: 0 } : null; }
+    const x = v[end], base = baseOf(k, v), goal = conf.goals[k], t = tonesOf(k, v)[end], near = base !== null && Math.abs(x - base) < 0.5;
+    return { h: `בשבוע שעבר ${chip(t, much(x, p.unit))}${base === null ? '. עוד מוקדם להשוות' : goal && !p.low ? (x >= goal ? ', היעד הושג' : `, ${fmt(goal - x)} פחות מהיעד`) : near ? ', כמו הממוצע' : x > base ? ', מעל הממוצע' : ', מתחת לממוצע'}`, tone: t, small: base !== null && base < 3 };
+  }
+  if (p.many) {
+    const l = p.many(weeks); if (!l || end < 0) return null; if (p.lead) { const t = p.lead(l); return t ? { h: t, tone: Number(/tone k(\d)/.exec(t)?.[1] ?? 0) } : null; }
+    const all = l.reduce((a, y) => a + y.v[end], 0); if (!l.some((y) => y.v.some(Boolean))) return null; if (!all) return { h: `בשבוע שעבר אין ${p.unit}`, tone: 0 };
+    return { h: p.stack ? `בשבוע שעבר ${chip(0, much(all, p.unit))}, ${l.filter((y) => y.v[end]).map((y) => `${fmt(y.v[end])} ${y.l}`).join(' ו-')}` : `בשבוע שעבר: ${l.map((y) => `${y.l} ${fmt(y.v[end])}`).join(', ')}`, tone: 0 };
+  }
+  if (p.split) { const l = p.split(weeks), all = l?.reduce((a, x) => a + x.n, 0); if (!all) return null; const share = whole(l.map((x) => x.n / all)), i = l.reduce((a, x, j) => (x.n > l[a].n ? j : a), 0), tie = l.filter((x) => x.n === l[i].n); return { h: tie.length === 2 ? `${esc(tie[0].l)} ו${/^[א-ת]/.test(tie[1].l) ? '' : '-'}${esc(tie[1].l)}, ${chip(0, `${share[i]}%`)} כל אחד` : tie.length > 2 ? 'מתחלק בערך שווה, בלי חלק שבולט' : `הכי הרבה: ${esc(l[i].l)}, ${chip(0, `${share[i]}%`)}`, tone: 0 }; }
+  return null;
+}
+/** The charts on the owner's own page whose sentence is red. Crashes, reports and connections have a row of their own on the opening page, and a number too small to mean anything is left out. */
+const redCharts = () => (inside().length ? [...new Set(conf.boards.glance.map((x) => x.m))].filter((k) => !['crashes', 'reports', 'help'].includes(k)).map((k) => ({ k, ...(verdict(k, lastWeeks(conf.span)) ?? { tone: 0 }) })).filter((x) => x.tone === 3 && !x.small) : []);
 /** How wide each part is, in sixths. A folded one is a line of its own, and what stays open in a row takes the whole of it. */
 function widths(list) {
   const u = list.map((x) => (x.shut ? 6 : [0, 2, 3, 4, 6][x.w])); if (!list.some((x) => x.shut)) return u;
@@ -496,14 +557,15 @@ function boardPage(name) {
   const card = (it, i) => {
     const shut = !!it.shut && !editing;
     const k = it.m, p = PARTS_OF[k], tile = it.v === 'num' || p.now, body = shut ? '' : p.draw ? p.draw(ctx, at) : p.split ? splitChart(p, it.v, ctx) : p.many ? manyChart(p, it.v, weeks, at) : tile ? number(p, k, weeks, at) : it.v === 'table' ? tableOf(k, weeks) : chart(k, it.v, weeks, at);
-    return `<section class="part-card w${it.w} ${tile ? 'tile' : 'panel'} ${shut ? 'shut' : ''}" style="--u:${wide[i]}" data-i="${i}" ${editing ? 'draggable="true"' : ''}><div class="part-top"><h2>${p.l}${!tile && p.weeks && !p.level ? ' בכל שבוע' : ''}</h2>${shut ? `<span class="brief">${brief(k, weeks)}</span>` : ''}${editing ? '' : `<button class="fold-key" data-shut aria-expanded="${!shut}" aria-label="${shut ? 'להרחיב' : 'לצמצם'}: ${p.l}" title="${shut ? 'להרחיב' : 'לצמצם'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`}</div>${how && !shut ? `<p class="how-text">${p.how}${COLOUR(k, p)}${at !== null && p.still ? ' לא משתנה לפי השבוע שבחרת.' : ''}</p>` : ''}
-      ${body}${p.now && p.to && !editing && !shut ? `<button class="cover" data-go="${p.to}" aria-label="${p.l}: לפתוח"></button>` : ''}
+    const said = shut || tile || at !== null ? null : verdict(k, weeks);
+    return `<section class="part-card w${it.w} ${tile ? 'tile' : 'panel'} ${shut ? 'shut' : ''}" style="--u:${wide[i]}" data-i="${i}" data-part-of="${k}" ${editing ? 'draggable="true"' : ''}><div class="part-top"><h2>${p.l}${!tile && p.weeks && !p.level ? ' בכל שבוע' : ''}</h2>${shut ? `<span class="brief">${brief(k, weeks)}</span>` : ''}${editing ? '' : `<button class="fold-key" data-shut aria-expanded="${!shut}" aria-label="${shut ? 'להרחיב' : 'לצמצם'}: ${p.l}" title="${shut ? 'להרחיב' : 'לצמצם'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`}</div>${how && !shut ? `<p class="how-text">${p.how}${COLOUR(k, p)}${at !== null && p.still ? ' לא משתנה לפי השבוע שבחרת.' : ''}</p>` : ''}
+      ${said ? `<p class="verdict">${said.h}</p>` : ''}${body}${p.now && p.to && !editing && !shut ? `<button class="cover" data-go="${p.to}" aria-label="${p.l}: לפתוח"></button>` : ''}
       ${editing ? `<div class="tools"><button data-move="-1" ${i ? '' : 'disabled'} aria-label="להזיז אחורה: ${p.l}">▶</button><button data-move="1" ${i < list.length - 1 ? '' : 'disabled'} aria-label="להזיז קדימה: ${p.l}">◀</button><button class="off" data-more aria-expanded="${more === i}" aria-label="לשנות: ${p.l}">לשנות</button><button class="off" data-off aria-label="להסיר: ${p.l}">להסיר</button>
         ${more === i ? `<div class="more">${looks(p).length > 1 ? `<label>תצוגה <select data-look>${looks(p).map((v) => `<option value="${v}" ${v === it.v ? 'selected' : ''}>${LOOK[v]}</option>`).join('')}</select></label>` : ''}<label>רוחב <select data-size>${Object.entries(SIZE).map(([v, l]) => `<option value="${v}" ${Number(v) === it.w ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         ${p.weeks && !p.level ? `<label>יעד לשבוע <input data-goal type="number" min="0" max="999999" inputmode="numeric" value="${conf.goals[k] ?? ''}" placeholder="אין"></label>` : ''}</div>` : ''}</div>` : ''}</section>`; };
   const bar = editing ? `<div class="row edit-bar"><button class="primary" id="add">להוסיף נתון</button><label class="row">כמה זמן אחורה <select id="span">${[4, 8, 12, 26].map((n) => `<option value="${n}" ${n === conf.span ? 'selected' : ''}>${n} שבועות</option>`).join('')}</select></label><button class="quiet" id="reset">ברירת מחדל</button><span class="grow"></span><button class="quiet" id="undo">ביטול</button><button class="soft" id="done">סיום ושמירה</button></div>` : '';
   return `${bar || `<div class="answer"><div><p class="say">${a.t}</p><p>${a.s}</p></div></div>`}
-  ${editing || !list.length ? '' : `<div class="row key-row">${inside().length ? toneKey() : ''}<span class="grow"></span><button class="link" id="fold-all">${list.every((x) => x.shut) ? 'להרחיב הכול' : 'לצמצם הכול'}</button></div>`}
+  ${editing || !list.length ? '' : `<div class="row key-row">${inside().length ? toneKey() : ''}<span class="grow"></span><button class="text-key" id="fold-all">${list.every((x) => x.shut) ? 'להרחיב הכול' : 'לצמצם הכול'}</button></div>`}
   ${at === null ? '' : `<div class="row one-week"><b>מוצג רק השבוע מ-${short(week)}</b><button class="soft" id="all-weeks">לחזור לכל השבועות</button></div>`}
   <div class="dash ${editing ? 'arrange' : ''}">${list.map(card).join('') || '<div class="panel empty w4">הדשבורד ריק. לוחצים על ״לערוך״ ואז על ״להוסיף נתון״.</div>'}</div>
   ${editing ? '' : `<div class="row foot-keys"><button class="quiet" id="edit">לערוך</button><button class="quiet" id="how" aria-pressed="${how}">${how ? 'להסתיר הסברים' : 'איך זה נספר'}</button></div>`}`;
@@ -598,7 +660,7 @@ function drawWhen(weeks) {
   if (!D.board) return wait35; const n = DAYS.map((_, d) => PARTS.map((_, q) => timeOf(weeks, d, q))), v = n.map((r) => r.reduce((a, x) => a + x, 0)), most = Math.max(...v), name = (d) => (d === 6 ? 'שבת' : `יום ${DAYS[d]}`), one = most ? dayPick : null;
   const part = PARTS.map((_, q) => (one === null ? n.reduce((a, r) => a + r[q], 0) : n[one][q])), top = Math.max(...part);
   return `${most ? '<ul class="fig-key"><li><i class="f1"></i>הכי הרבה ריצות</li></ul>' : ''}${figure({ x: DAYS.map((d, i) => ({ t: d, tip: name(i), ...(most ? { day: i } : {}) })), s: [{ l: 'ריצות', c: 5, v }], shade: v.map((x) => (x === most ? 1 : 5)), unit: 'ריצות', rtl: true, at: one })}
-    ${most ? `<div class="when"><div class="when-top"><b>${one === null ? 'כל הימים' : name(one)}</b>${one === null ? '<span class="mute">לוחצים על יום כדי לראות רק אותו</span>' : '<button class="link" data-all-days>לכל הימים</button>'}</div>${top ? `<ul class="funnel big">${PARTS.map(([l, h], q) => `<li class="${part[q] === top ? 'most' : ''}"><span>${l} <small>${h}</small></span><i><s style="width:${(part[q] / top) * 100}%"></s></i><b class="num">${fmt(part[q])}</b></li>`).join('')}</ul>` : '<p class="calm">אין ריצות ביום הזה.</p>'}</div>` : ''}`;
+    ${most ? `<div class="when"><div class="when-top"><b>${one === null ? 'כל הימים' : name(one)}</b>${one === null ? '<span class="mute">לוחצים על יום כדי לראות רק אותו</span>' : '<button class="text-key" data-all-days>לכל הימים</button>'}</div>${top ? `<ul class="funnel big">${PARTS.map(([l, h], q) => `<li class="${part[q] === top ? 'most' : ''}"><span>${l} <small>${h}</small></span><i><s style="width:${(part[q] / top) * 100}%"></s></i><b class="num">${fmt(part[q])}</b></li>`).join('')}</ul>` : '<p class="calm">אין ריצות ביום הזה.</p>'}</div>` : ''}`;
 }
 function splitPlans() { const p = D.board?.plans; return p ? [{ l: 'מהיומן שבטלפון', n: p.calendar, c: 1 }, { l: 'גם וגם', n: p.both, c: 6 }, { l: 'כותבים באפליקציה', n: p.written, c: 5 }, { l: 'עוד לא קבעו', n: Math.max(0, D.board.people - p.calendar - p.both - p.written), c: 0 }] : null; }
 /** Joined runs by where it began. Only versions that send it are counted, from the first one that did, so an older version does not look like "another way". */
@@ -831,8 +893,8 @@ let featShow = 'all', restOpen = false;
 function readFeats(rows) {
   const out = { list: [], by: {}, at: {} }, date = (x) => (/^\d{4}-\d\d-\d\d$/.test(x ?? '') ? x : null);
   for (const { key, value } of rows) {
-    if (key === 'features') out.list = (Array.isArray(value?.list) ? value.list : []).filter((f) => f && f.id && f.n).map((f) => ({ id: String(f.id), n: String(f.n), g: Object.hasOwn(FEAT_GROUPS, f.g) ? f.g : 'friends', less: f.less === true }));
-    const v = FEAT_KEY.exec(key)?.[1]; if (v) out.at[v] = { sent: date(value?.sent), due: date(value?.due) }; if (v) out.by[v] = new Map(Object.entries(value?.s ?? {}).filter(([, x]) => Array.isArray(x) && Object.hasOwn(FEAT, x[0])).map(([id, x]) => [id, { s: x[0], t: String(x[1] ?? '') }]));
+    if (key === 'features') out.list = (Array.isArray(value?.list) ? value.list : []).filter((f) => f && f.id && f.n).map((f) => ({ id: String(f.id), n: String(f.n), g: Object.hasOwn(FEAT_GROUPS, f.g) ? f.g : 'friends', less: f.less === true, ideas: Array.isArray(f.ideas) ? f.ideas.filter(Number.isInteger) : [] }));
+    const v = FEAT_KEY.exec(key)?.[1]; if (v) out.at[v] = { sent: date(value?.sent), due: date(value?.due), need: String(value?.need ?? '') }; if (v) out.by[v] = new Map(Object.entries(value?.s ?? {}).filter(([, x]) => Array.isArray(x) && Object.hasOwn(FEAT, x[0])).map(([id, x]) => [id, { s: x[0], t: String(x[1] ?? '') }]));
   }
   return out;
 }
@@ -845,8 +907,6 @@ function verWhen(v) {
   if (out) return [`יצאה ${day(out)}`]; if (sent) return [featVersions().some((x) => vkey(x) > vkey(v) && past(x)) ? 'לא יצאה' : 'עוד לא יצאה', `נשלחה ${day(sent)}`];
   return due ? ['עוד לא יצאה', `מתוכננת ל-${day(due)}`] : ['בבנייה', 'אין תאריך'];
 }
-/** Versions on the server, and the ones that so far exist only in the table of features. */
-const withPlanned = () => [...D.versions, ...featVersions().filter((v) => !D.versions.some((x) => x.version === v)).map((version) => ({ version, planned: true, stage: 'test' }))].sort((a, b) => vkey(a.version).localeCompare(vkey(b.version)));
 /** What happened to a feature since the version before. Only something that can be used counts as "there". */
 function featMove(v, id) {
   const p = featBefore(v); if (!p) return null; const was = featOf(p, id).s, now = featOf(v, id).s;
@@ -855,11 +915,6 @@ function featMove(v, id) {
 }
 const FEAT_MOVE = { added: ['חדש', 'p-org'], fixed: ['תוקן', 'p-ok'], better: ['השתפר', 'p-ok'], soon: ['מתוכנן', 'p-plan'], worse: ['נחלש', 'p-bad'], gone: ['ירד', 'p-mute'] };
 const featPill = (s) => `<span class="pill f-pill ${FEAT[s][2]}">${FEAT[s][1] ? `<i aria-hidden="true">${FEAT[s][1]}</i> ` : ''}${FEAT[s][0]}</span>`;
-/** One short line about the newest version: what still does not work well. Everything else is a sign in the table and opens with a click. */
-function featSay(v) {
-  const names = (k) => D.feats.list.filter((f) => !f.less && featOf(v, f.id).s === k).map((f) => f.n), three = (l) => l.slice(0, 3).join(', ') + (l.length > 3 ? ' ועוד' : ''), bad = three(names('bug')), part = three(names('issue'));
-  return `ב-${v} ${[bad && `לא עובד: ${bad}`, part && `יש בעיה: ${part}`].filter(Boolean).join('. ') || 'אין בעיה פתוחה'}.`;
-}
 function drawFeats() {
   const all = featVersions(), one = pick !== 'all', has = !!D.feats.by[pick];
   const add = `<details class="fold feat-add"><summary><span>להוסיף</span></summary><div class="form"><div class="row"><label>פיצ׳ר חדש<input id="nf-n" maxlength="60"></label><label>תחום<select id="nf-g">${Object.entries(FEAT_GROUPS).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label><button class="quiet" id="nf-go">להוסיף פיצ׳ר</button></div>
@@ -877,7 +932,7 @@ function drawFeats() {
   const table = (list) => `<div class="wide"><table class="feat-table ${one ? 'one' : ''}"><thead><tr><th>פיצ׳ר</th>${cols.map(head).join('')}${before ? `<th>לעומת ${esc(before)}</th>` : ''}</tr></thead>
   ${Object.entries(FEAT_GROUPS).map(([g, l]) => { const mine = list.filter((f) => f.g === g); return mine.length ? `<tbody><tr class="feat-g"><th colspan="${wide}" scope="rowgroup">${l}</th></tr>${mine.map(row).join('')}</tbody>` : ''; }).join('') || `<tbody><tr><td colspan="${wide}" class="empty">${{ bad: 'אין כרגע תקלות.', look: 'אין פיצ׳ר שמחכה להוכחה.' }[featShow] ?? (featShow === 'fixed' ? 'לא תוקנה כאן תקלה.' : 'אין כאן פיצ׳ר חדש.')}</td></tr></tbody>`}</table></div>`;
   const used = Object.keys(FEAT).filter((k) => D.feats.list.some((f) => cols.some((v) => featOf(v, f.id).s === k)));
-  return `<section class="panel feats"><h2>פיצ׳רים לפי גרסה</h2><p class="feat-say">${esc(featSay(last))}</p>
+  return `<section class="panel feats"><h2>${one ? 'הפיצ׳רים' : 'פיצ׳רים לפי גרסה'}</h2>
   <div class="seg" role="group" aria-label="אילו פיצ׳רים להציג">${[['all', 'הכול'], ['added', 'חדש'], ['fixed', 'תוקן'], ['bad', 'יש בעיה'], ['look', 'לא הוכח']].map(([k, l]) => `<button data-fshow="${k}" class="${featShow === k ? 'on' : ''}" aria-pressed="${featShow === k}">${l}</button>`).join('')}</div>
   <ul class="feat-keys">${used.filter((k) => k !== 'none').map((k) => `<li>${featPill(k)}</li>`).join('')}</ul>
   ${table(list.filter((f) => !f.less))}
@@ -885,13 +940,15 @@ function drawFeats() {
   <p class="mute small">ריבוע ריק: הפיצ׳ר לא היה בגרסה הזו. לחיצה על ריבוע פותחת את הפירוט, ולחיצה על מספר הגרסה את התאריכים.</p>${add}</section>`;
 }
 /** Read the row again just before writing, so a change made on the phone is not lost. `turn` gets the value and gives the new one, or null to stop. */
-async function putFeat(key, turn, ok) {
+async function writeFeat(key, turn) {
   const { data, error } = await sb.from('owner_settings').select('value').eq('key', key); if (error) return toast('לא נשמר: ' + error.message), false;
   const value = turn(data?.[0]?.value ?? null); if (!value) return false;
-  const { error: e } = await sb.from('owner_settings').upsert({ key, value, at: new Date().toISOString() }); if (e) return toast('לא נשמר: ' + e.message), false;
-  await load(); if (view === 'versions') show('versions'); toast(ok); return true;
+  const { error: e } = await sb.from('owner_settings').upsert({ key, value, at: new Date().toISOString() }); return e ? (toast('לא נשמר: ' + e.message), false) : true;
 }
-const startFeats = (v) => { const p = featBefore(v); return putFeat(`features ${v}`, (was) => was ?? { s: Object.fromEntries([...(D.feats.by[p] ?? [])].filter(([, x]) => x.s !== 'none').map(([id, x]) => [id, [x.s, x.t]])) }, `נוספה טבלה לגרסה ${v}`); };
+async function putFeat(key, turn, ok) { if (!(await writeFeat(key, turn))) return false; await load(); if (view === 'versions') show('versions'); toast(ok); return true; }
+/** A new version starts from the statuses of the one before it. */
+const copyFeats = (v) => (was) => was ?? { s: Object.fromEntries([...(D.feats.by[featBefore(v)] ?? [])].filter(([, x]) => x.s !== 'none').map(([id, x]) => [id, [x.s, x.t]])) };
+const startFeats = (v) => putFeat(`features ${v}`, copyFeats(v), `נוספה טבלה לגרסה ${v}`);
 function shutFeat() { const d = $('#feat'); if (d) { d.close(); d.remove(); } }
 function openFeat(title, body, save) {
   shutFeat(); const d = document.createElement('dialog'); d.id = 'feat'; d.setAttribute('aria-label', title);
@@ -915,11 +972,11 @@ function wireFeats() {
   const rest = $('.feat-rest'); if (rest) rest.ontoggle = () => { if (rest.isConnected && featShow === 'all') restOpen = rest.open; };
   document.querySelectorAll('[data-when]').forEach((b) => (b.onclick = () => {
     const v = b.dataset.when, ver = D.versions.find((x) => x.version === v), { sent, due } = D.feats.at[v] ?? {}, field = (id, l, x) => `<label>${l}<input type="date" id="${id}" value="${esc(x ?? '')}"></label>`;
-    openFeat(`תאריכים, גרסה ${v}`, `${ver ? field('fv-out', 'יצאה לחנות', ver.released) : ''}${field('fv-sent', 'נשלחה לאפל', sent)}${field('fv-due', 'מתוכננת ל', due)}<p class="mute small">${ver ? 'תאריך היציאה מופיע ברגע שממלאים אותו. עד אז רואים מתי היא נשלחה.' : 'תאריך יציאה אפשר למלא אחרי שמוסיפים את הגרסה בתחתית העמוד.'}</p>`,
+    openFeat(`גרסה ${v}`, `${ver ? field('fv-out', 'יצאה לחנות', ver.released) : ''}${field('fv-sent', 'נשלחה לאפל', sent)}${field('fv-due', 'מתוכננת ל', due)}<label>מה חסר כדי לשחרר<input id="fv-need" maxlength="120" value="${esc(D.feats.at[v]?.need ?? '')}"></label><p class="mute small">${ver ? 'תאריך היציאה מופיע ברגע שממלאים אותו. עד אז רואים מתי היא נשלחה.' : 'תאריך יציאה אפשר למלא אחרי שמוסיפים את הגרסה בתחתית העמוד.'}</p>`,
       async (d) => {
         const at = (id) => d.querySelector(id)?.value || null, out = at('#fv-out');
         if (ver && out !== (ver.released ?? null)) { const { error } = await sb.from('app_versions').update({ released: out }).eq('version', v); if (error) return toast('לא נשמר: ' + error.message), false; }
-        return putFeat(`features ${v}`, (was) => ({ ...was, s: was?.s ?? {}, sent: at('#fv-sent'), due: at('#fv-due') }), 'נשמר');
+        return putFeat(`features ${v}`, (was) => ({ ...was, s: was?.s ?? {}, sent: at('#fv-sent'), due: at('#fv-due'), need: d.querySelector('#fv-need').value.trim() }), 'נשמר');
       });
   }));
   document.querySelectorAll('[data-name]').forEach((b) => (b.onclick = () => {
@@ -936,42 +993,67 @@ function wireFeats() {
 }
 
 // ---------- versions ----------
+/** Where a version stands: a word, its colour, and whether it is still being built. */
+function verState(v) {
+  const row = D.versions.find((x) => x.version === v), at = D.feats.at[v];
+  if (!at) return { l: row?.stage === 'store' ? (row.released ? 'בחנות' : 'בדרך לחנות') : 'גרסת בדיקה', c: 'p-mute' };
+  if (row?.released) return { l: 'יצאה', c: 'p-ok' }; if (!at.sent) return { l: 'בבנייה', c: 'p-plan', open: true };
+  return featVersions().some((x) => vkey(x) > vkey(v) && (D.feats.at[x].sent || D.versions.find((y) => y.version === x)?.released)) ? { l: 'הוחלפה', c: 'p-mute' } : { l: 'מחכה ל-Apple', c: 'p-org', wait: true };
+}
+/** What still stands between a version and the people. The rest is read from the table, so it is never old. */
+function verNeed(v) {
+  const st = verState(v), own = D.feats.at[v]?.need, names = (k) => D.feats.list.filter((f) => !f.less && k.includes(featOf(v, f.id).s)).map((f) => f.n), bad = names(['bug', 'issue']), look = names(['look']).length, plan = names(['plan']).length;
+  if (st.wait) return [own, 'תשובה מ-Apple, ואז האישור שלך לשחרר'].filter(Boolean);
+  return st.open ? [own, bad.length && `לתקן: ${bad.slice(0, 3).join(', ')}${bad.length > 3 ? ' ועוד' : ''}`, plan && `לבנות: ${say(plan, 'פיצ׳ר אחד', 'פיצ׳רים')}`, look && `לראות עובד באייפון: ${say(look, 'פיצ׳ר אחד', 'פיצ׳רים')}`].filter(Boolean) : [];
+}
+/** The table in one line: how much was seen working, how much was not yet, and what does not work. */
+function verBar(v) {
+  const n = (k) => D.feats.list.filter((f) => !f.less && k.includes(featOf(v, f.id).s)).length, parts = [['f-ok', n(['on', 'good']), 'עובד', 'עובדים'], ['f-mid', n(['look']), 'לא הוכח', 'לא הוכחו'], ['f-warn', n(['issue']), 'עם בעיה', 'עם בעיה'], ['f-bad', n(['bug']), 'לא עובד', 'לא עובדים']].filter((x) => x[1]);
+  return parts.length ? `<span class="ver-bar" aria-hidden="true">${parts.map(([c, k]) => `<i class="${c}" style="flex:${k}"></i>`).join('')}</span><span class="ver-n">${parts.map(([c, k, one, many]) => `<span><i class="${c}" aria-hidden="true"></i>${k} ${k === 1 ? one : many}</span>`).join('')}</span>` : '';
+}
+const openTasks = (v) => D.tasks.filter((t) => t.version === v && ['doing', 'waiting', 'planned'].includes(t.status)).length;
+/** The dates only. The state is already written in the coloured mark beside the number. */
+const verDates = (v) => verWhen(v).filter((x) => !['בבנייה', 'עוד לא יצאה'].includes(x)).join(', ');
+const verCard = (v) => { const st = verState(v), need = verNeed(v), n = openTasks(v); return `<button class="panel ver" data-open="${esc(v)}"><span class="ver-top"><b>${esc(v)}</b><span class="pill ${st.c}">${st.l}</span></span><span class="mute">${esc(verDates(v))}</span>${verBar(v)}
+  ${need.length ? `<span class="ver-need"><span class="mute small">מה חסר</span>${need.map((x) => `<span>${esc(x)}</span>`).join('')}</span>` : ''}${n ? `<span class="mute small">${say(n, 'משימה פתוחה אחת', 'משימות פתוחות')}</span>` : ''}</button>`; };
 R.versions = () => {
-  const list = sorted().reverse().filter((v) => pick === 'all' || v.version === pick);
-  return `${drawFeats()}
-  <div class="grid">${list.map((v) => { const s = stats(v.version), p = prevOf(v.version), q = p ? stats(p) : null; return `
-    <article class="panel" data-ver="${esc(v.version)}">
-      <div class="row spread"><div class="row"><h2 style="margin:0">גרסה ${esc(v.version)}</h2>
-        <span class="pill ${v.stage === 'store' ? 'p-org' : 'p-mute'}">${v.stage === 'store' ? (v.released ? 'בחנות' : 'בדרך לחנות') : 'בדיקה'}</span>
-        <span class="mute small">${v.released ? day(v.released) : D.feats.at[v.version] ? esc(verWhen(v.version).join(', ')) : ''}</span></div>
-        ${v.approved ? '<span class="pill p-ok">אישרת</span>' : !v.changes?.length ? '' : `<button class="primary js-approve">לאשר את רשימת השינויים</button>`}</div>
-      <ul class="changes">${(v.changes ?? []).map((c) => `<li>${esc(c)}</li>`).join('')}</ul>
-      <div class="grid g2">
-        <label class="form"><span class="mute small">מה רצינו ללמוד</span><textarea class="js-hope">${esc(v.hope ?? '')}</textarea></label>
-        <label class="form"><span class="mute small">מה למדנו בפועל</span><textarea class="js-learned" placeholder="ממלאים אחרי שבוע של שימוש">${esc(v.learned ?? '')}</textarea></label>
-      </div>
-      <div class="row" style="margin-top:8px"><button class="quiet js-save">לשמור</button></div>
-      <div class="wide"><table style="margin-top:12px"><thead><tr><th>מדד</th><th class="n">${esc(v.version)}</th>${p ? `<th class="n">${esc(p)}</th>` : ''}</tr></thead><tbody>
-        <tr><td>מכשירים פעילים</td><td class="n">${fmt(s.installs)}</td>${p ? `<td class="n">${fmt(q.installs)}</td>` : ''}</tr>
-        <tr><td>ימי שימוש למכשיר</td><td class="n">${fmt(s.perUser('opened'), 1)}</td>${p ? `<td class="n">${fmt(q.perUser('opened'), 1)}</td>` : ''}</tr>
-        <tr><td>הצטרפויות</td><td class="n">${fmt(s.joined)}</td>${p ? `<td class="n">${fmt(q.joined)}</td>` : ''}</tr>
-        <tr><td>קריסות ל-100 פתיחות</td><td class="n">${fmt(s.crashRate, 1)}</td>${p ? `<td class="n">${fmt(q.crashRate, 1)}</td>` : ''}</tr>
-        <tr><td>משימות שיצאו בגרסה</td><td class="n">${D.tasks.filter((t) => t.version === v.version && t.status === 'done').length}</td>${p ? `<td class="n">${D.tasks.filter((t) => t.version === p && t.status === 'done').length}</td>` : ''}</tr>
-      </tbody></table></div>
-    </article>`; }).join('') || (D.feats.by[pick] ? '' : '<div class="panel empty">אין גרסאות עדיין</div>')}</div>
-  <div class="section panel"><h2>גרסה חדשה</h2>
+  if (pick !== 'all') return oneVersion(pick);
+  const mine = featVersions().reverse(), old = sorted().reverse().filter((v) => !D.feats.by[v.version]);
+  return `${mine.length ? `<div class="vers">${mine.slice(0, 3).map(verCard).join('')}</div>` : ''}
+  ${old.length || mine.length > 3 ? `<p class="olds"><span class="mute">גרסאות קודמות</span>${[...mine.slice(3), ...old.map((v) => v.version)].map((v) => `<button class="quiet" data-open="${esc(v)}">${esc(v)}${unread().some((x) => x.version === v) ? ' <span class="pill p-org">לאישור</span>' : ''}</button>`).join('')}</p>` : ''}
+  ${drawFeats()}
+  <details class="section panel fold"><summary><span>גרסה חדשה</span></summary>
     <div class="form"><div class="row"><label>מספר<input id="nv-v" placeholder="0.9.1" size="8"></label><label>תאריך<input id="nv-d" type="date"></label>
       <label>שלב<select id="nv-s"><option value="test">בדיקה</option><option value="store">חנות</option></select></label></div>
       <label>מה השתנה (שורה לכל שינוי)<textarea id="nv-c"></textarea></label><label>מה רוצים ללמוד מהגרסה<input id="nv-h"></label>
-      <div><button class="primary" id="nv-go">להוסיף</button></div></div></div>`;
+      <div><button class="primary" id="nv-go">להוסיף</button></div></div></details>`;
 };
+/** One version by itself: where it stands, its features, and folded below what changed and its numbers. */
+function oneVersion(name) {
+  const v = D.versions.find((x) => x.version === name), st = verState(name), need = verNeed(name), s = stats(name), p = v ? prevOf(name) : null, q = p ? stats(p) : null, ask = v && !v.approved && v.changes?.length;
+  const line = (l, a, b, d = 0) => `<tr><td>${l}</td><td class="n">${fmt(a, d)}</td>${p ? `<td class="n">${fmt(b, d)}</td>` : ''}</tr>`, done = (x) => D.tasks.filter((t) => t.version === x && t.status === 'done').length;
+  return `<p><button class="quiet" data-open="all">כל הגרסאות</button></p>
+  <div class="panel ver-one"><div class="ver-top"><h2>גרסה ${esc(name)}</h2><span class="pill ${st.c}">${st.l}</span></div><p class="mute">${esc(D.feats.at[name] ? verDates(name) : day(v?.released))}</p>${verBar(name)}
+    ${need.length ? `<div class="ver-need"><span class="mute small">מה חסר</span>${need.map((x) => `<span>${esc(x)}</span>`).join('')}</div>` : ''}</div>
+  ${D.feats.by[name] || !v ? drawFeats() : ''}
+  ${v ? `<div data-ver="${esc(name)}"><details class="section panel fold"${ask ? ' open' : ''}><summary><span>מה שינינו, ומה למדנו</span></summary>
+      <ul class="changes">${(v.changes ?? []).map((c) => `<li>${esc(c)}</li>`).join('')}</ul>${v.approved ? '<p><span class="pill p-ok">אישרת</span></p>' : ask ? '<p><button class="primary js-approve">לאשר את רשימת השינויים</button></p>' : ''}
+      <div class="grid g2"><label class="form"><span class="mute small">מה רצינו ללמוד</span><textarea class="js-hope">${esc(v.hope ?? '')}</textarea></label><label class="form"><span class="mute small">מה למדנו בפועל</span><textarea class="js-learned" placeholder="ממלאים אחרי שבוע של שימוש">${esc(v.learned ?? '')}</textarea></label></div>
+      <div class="row" style="margin-top:8px"><button class="quiet js-save">לשמור</button></div></details>
+    <details class="section panel fold"><summary><span>המספרים של הגרסה</span></summary><div class="wide"><table><thead><tr><th>מדד</th><th class="n">${esc(name)}</th>${p ? `<th class="n">${esc(p)}</th>` : ''}</tr></thead><tbody>
+      ${line('מכשירים פעילים', s.installs, q?.installs)}${line('ימי שימוש למכשיר', s.perUser('opened'), q?.perUser('opened'), 1)}${line('הצטרפויות', s.joined, q?.joined)}${line('קריסות ל-100 פתיחות', s.crashRate, q?.crashRate, 1)}${line('משימות שיצאו בגרסה', done(name), done(p))}
+    </tbody></table></div></details>
+    ${D.feats.by[name] ? '' : `<p class="section"><button class="quiet" id="nf-start">${featBefore(name) ? `לפתוח טבלת פיצ׳רים, לפי ${esc(featBefore(name))}` : 'לפתוח טבלת פיצ׳רים'}</button></p>`}</div>` : ''}`;
+}
 W.versions = () => {
   wireFeats();
+  document.querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => { pick = b.dataset.open; show('versions'); scrollTo(0, 0); }));
   document.querySelectorAll('[data-ver]').forEach((el) => {
     const v = el.dataset.ver;
     el.querySelector('.js-save').onclick = () => upd('app_versions', { hope: el.querySelector('.js-hope').value || null, learned: el.querySelector('.js-learned').value || null }, 'version', v, 'נשמר');
     const a = el.querySelector('.js-approve'); if (a) a.onclick = () => upd('app_versions', { approved: true }, 'version', v, 'אושר');
   });
+  if (!$('#nv-go')) return;
   $('#nv-d').valueAsDate = new Date();
   $('#nv-go').onclick = async () => {
     const version = $('#nv-v').value.trim(); if (!/^\d+\.\d+(\.\d+)?$/.test(version)) return toast('מספר גרסה כמו 0.9.1');
@@ -989,6 +1071,7 @@ const latest = () => sorted().at(-1)?.version ?? null;
 const LANES = [['doing', 'בעבודה עכשיו'], ['waiting', 'מחכה למישהו'], ['planned', 'הבא בתור']];
 const openCards = new Set();
 R.tasks = () => {
+  board ||= D.tasks.some((t) => t.version === latest() && t.status !== 'idea') ? 'now' : 'all';
   const last = latest(), mine = D.tasks.filter((t) => t.status !== 'idea' && (board !== 'now' || t.version === last)), done = mine.filter((t) => t.status === 'done').sort((a, b) => String(b.done_on).localeCompare(String(a.done_on))), dropped = D.tasks.filter((t) => t.status === 'dropped');
   const edit = (t) => `<div class="edit"><label>מצב<select class="js-st">${[...STATUS, ['dropped', 'לא עושים']].map(([k, l]) => `<option value="${k}" ${t.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label><label>גרסה<select class="js-ver"><option value="">בלי</option>${sorted().map((v) => `<option ${t.version === v.version ? 'selected' : ''}>${esc(v.version)}</option>`).join('')}</select></label></div>`;
   const card = (t) => { const x = Array.isArray(t.steps) ? t.steps : [], n = x.filter((y) => y.d).length, next = x.find((y) => !y.d);
@@ -1031,32 +1114,65 @@ W.tasks = () => {
 // ---------- ideas: one list by importance, who raised it, and what the owner thinks ----------
 const ideas = () => D.tasks.filter((t) => t.status === 'idea').sort((a, b) => a.sort - b.sort);
 const ORIGIN = { alon: 'אתה ביקשת', claude: 'הצעה של Claude' };
-const IDEA_TABS = [['new', 'לעבור עליהם', (t) => !t.verdict], ['want', 'רוצה', (t) => t.verdict === 'want'], ['maybe', 'אולי', (t) => t.verdict === 'maybe'], ['all', 'הכול', () => true], ['no', 'לא עושים', null]];
-let ideaTab = '';
+const IDEA_TABS = [['new', 'לעבור עליהם', (t) => !t.verdict], ['want', 'נבחרו', (t) => t.verdict === 'want'], ['maybe', 'אחר כך', (t) => t.verdict === 'maybe'], ['no', 'לא עושים', null]];
+const IDEA_GROUP = { social: 'friends', garmin: 'data', data: 'data', apple: 'data' };
+let ideaTab = '', ideaAt = 0;
+/** The feature an idea became, in which version it first appears, and how it does in the newest one. */
+function ideaPlace(t) {
+  const f = D.feats.list.find((x) => x.ideas.includes(t.id)); if (!f) return null;
+  const all = featVersions().filter((v) => featOf(v, f.id).s !== 'none'); return all.length ? { f, v: all[0], s: featOf(all.at(-1), f.id).s } : null;
+}
+/** The version that is being built now, and the one after it. An idea goes into one of them. */
+function openVersions() {
+  const all = featVersions(), open = all.filter((v) => verState(v).open), [a, b] = (all.at(-1) ?? latest() ?? '1.0.0').split('.').map(Number), next = `${a}.${b + 1}.0`;
+  return open.length > 1 ? open.slice(0, 2) : [...open, next];
+}
+/** An idea becomes a planned feature. If it was planned in another version, it moves. The idea itself stays, so its history is kept. */
+async function placeIdea(t, v) {
+  const old = D.feats.list.find((f) => f.ideas.includes(t.id)), id = old?.id ?? `i${t.id}`;
+  if (!old && !(await writeFeat('features', (was) => ({ ...was, list: [...(was?.list ?? []).filter((f) => f.id !== id), { id, n: t.title.slice(0, 60), g: IDEA_GROUP[t.area] ?? 'plan', ideas: [t.id] }] })))) return false;
+  for (const x of featVersions()) if (x !== v && featOf(x, id).s === 'plan' && !(await writeFeat(`features ${x}`, (was) => { const s = { ...was.s }; delete s[id]; return { ...was, s }; }))) return false;
+  if (!(await writeFeat(`features ${v}`, (was) => { const base = copyFeats(v)(was), s = { ...base.s }; if (!s[id] || s[id][0] === 'none') s[id] = ['plan', String(t.note ?? '').slice(0, 160)]; return { ...base, s }; }))) return false;
+  return upd('tasks', { verdict: 'want' }, 'id', t.id, `נכנס לגרסה ${v}`), true;
+}
+const linkIdea = (t, id) => writeFeat('features', (was) => ({ ...was, list: (was?.list ?? []).map((f) => ({ ...f, ideas: [...(f.ideas ?? []).filter((x) => x !== t.id), ...(f.id === id ? [t.id] : [])] })) })).then((ok) => ok && upd('tasks', { verdict: 'want' }, 'id', t.id, 'חובר לפיצ׳ר'));
+const ideaFrom = (t) => [ORIGIN[t.origin], AREAS[t.area]].filter(Boolean).join(', ');
+const ideaActs = (t, main) => { const at = ideaPlace(t); return `<div class="idea-acts">${at && at.s !== 'plan' ? '' : openVersions().filter((v) => v !== at?.v).map((v, i) => `<button class="${main && !i ? 'primary' : 'soft'}" data-to="${esc(v)}">לגרסה ${esc(v)}</button>`).join('')}${t.verdict === 'maybe' ? '' : '<button class="quiet" data-say="maybe">אחר כך</button>'}<button class="quiet" data-say="no">לא</button></div>`; };
 R.ideas = () => {
   const all = ideas(), no = D.tasks.filter((t) => t.status === 'dropped' && !t.stage), list = (f) => (f ? all.filter(f) : no);
-  if (!ideaTab) ideaTab = all.some((t) => !t.verdict) ? 'new' : 'want';
-  const [, , pickF] = IDEA_TABS.find(([k]) => k === ideaTab), show = list(pickF);
-  const say = (t) => [['want', 'רוצה'], ['maybe', 'אולי'], ['no', 'לא']].map(([k, l]) => `<button class="quiet js-say ${t.verdict === k ? 'on' : ''}" data-say="${k}" aria-pressed="${t.verdict === k}">${l}</button>`).join('');
-  const row = (t) => `<li data-id="${t.id}" class="${t.area === 'store' && t.sort === 1 ? 'first' : ''}"><span class="rank num">${all.indexOf(t) + 1}</span><div><b>${esc(t.title)}</b>${t.sort === 1 ? ' <span class="pill p-org">קריטי</span>' : ''}${t.note ? `<p class="mute small">${esc(t.note)}</p>` : ''}<p class="small from ${t.origin === 'alon' ? 'me' : 'mute'}">${ORIGIN[t.origin] ?? ''}${t.origin && t.area ? ', ' : ''}${esc(AREAS[t.area] ?? '')}</p></div>
-    <span class="acts">${say(t)}${t.verdict === 'want' ? '<button class="primary js-start">להתחיל</button>' : ''}${all.indexOf(t) ? '<button class="quiet js-up" aria-label="להעלות בסדר" title="להעלות בסדר">↑</button>' : ''}</span></li>`;
-  const back = (t) => `<li data-id="${t.id}"><span class="rank"></span><div><b>${esc(t.title)}</b>${t.note ? `<p class="mute small">${esc(t.note)}</p>` : ''}</div><span class="acts"><button class="quiet js-back">להחזיר</button></span></li>`;
-  return `<div class="seg" role="group" aria-label="אילו רעיונות להציג">${IDEA_TABS.map(([k, l, f]) => `<button data-idea="${k}" class="${ideaTab === k ? 'on' : ''}" aria-pressed="${ideaTab === k}">${l} (${list(f).length})</button>`).join('')}</div>
-  <ol class="ideas">${show.map(ideaTab === 'no' ? back : row).join('') || `<li class="none">${ideaTab === 'new' ? 'עברת על הכול.' : 'אין כאן כלום כרגע.'}</li>`}</ol>
-  <p class="mute small">״רוצה״ שומר את הרעיון להמשך. ״להתחיל״ מעביר אותו למשימות, לעמודה ״הבא בתור״. ״לא״ מעביר ל״לא עושים״, ואפשר להחזיר.</p>
+  if (!IDEA_TABS.some(([k]) => k === ideaTab)) ideaTab = all.some((t) => !t.verdict) ? 'new' : 'want';
+  const shown = list(IDEA_TABS.find(([k]) => k === ideaTab)[2]), t = shown[ideaAt %= Math.max(1, shown.length)];
+  const row = (x) => { const at = ideaPlace(x); return `<li><button data-one="${x.id}"><b>${esc(x.title)}</b>${at ? `<span class="idea-at">${ideaTab === 'want' ? '' : `<span class="mute small">${esc(at.v)}</span>`}${featPill(at.s)}</span>` : ''}</button></li>`; };
+  const rows = (l) => `<ul class="idea-list panel">${l.map(row).join('')}</ul>`, by = (v) => shown.filter((x) => ideaPlace(x)?.v === v), free = shown.filter((x) => !ideaPlace(x));
+  const one = t && `<article class="panel idea-one" data-id="${t.id}"><p class="mute small">${ideaAt + 1} מתוך ${shown.length}</p><h2>${esc(t.title)}</h2>${t.note ? `<p>${esc(t.note)}</p>` : ''}<p class="mute small">${esc(ideaFrom(t))}</p>${ideaActs(t, true)}
+    <p class="idea-more"><button class="text-key" data-same>כבר קיים באפליקציה</button>${shown.length > 1 ? '<button class="text-key" data-skip>לדלג</button>' : ''}</p></article>`;
+  const body = !shown.length ? `<div class="panel empty">${ideaTab === 'new' ? 'עברת על הכול.' : 'אין כאן כלום כרגע.'}</div>` : ideaTab === 'new' ? one : ideaTab === 'want' ? `${featVersions().reverse().filter((v) => by(v).length).map((v) => `<h2 class="idea-h">גרסה ${esc(v)}</h2>${rows(by(v))}`).join('')}${free.length ? `<h2 class="idea-h">עוד בלי גרסה (${free.length})</h2>${rows(free)}` : ''}` : rows(shown);
+  return `<div class="seg wrap-seg" role="group" aria-label="אילו רעיונות להציג">${IDEA_TABS.map(([k, l, f]) => `<button data-idea="${k}" class="${ideaTab === k ? 'on' : ''}" aria-pressed="${ideaTab === k}">${l} (${list(f).length})</button>`).join('')}</div>
+  ${body}
   <details class="section panel fold"><summary><span>רעיון חדש</span></summary><div class="form"><label>מה<input id="ni-t" maxlength="120"></label><label>הערה<input id="ni-n" maxlength="300"></label>
     <label>תחום<select id="ni-a"><option value="">בלי</option>${Object.entries(AREAS).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label>
     <div><button class="primary" id="ni-go">להוסיף</button></div></div></details>`;
 };
+/** The keys of one idea, on its card or in its dialog. */
+function wireIdea(box, t) {
+  const on = (s, f) => box.querySelectorAll(s).forEach((b) => (b.onclick = async () => { box.querySelectorAll('button').forEach((x) => (x.disabled = true)); shutFeat(); await f(b); if (box.isConnected) box.querySelectorAll('button').forEach((x) => (x.disabled = false)); })), put = (row, ok) => upd('tasks', row, 'id', t.id, ok);
+  on('[data-to]', (b) => placeIdea(t, b.dataset.to));
+  on('[data-say]', (b) => (b.dataset.say === 'no' ? put({ status: 'dropped', verdict: null }, 'עבר ל״לא עושים״') : put({ verdict: b.dataset.say }, 'נשמר לאחר כך')));
+  on('[data-back]', () => put({ status: 'idea' }, 'חזר לרעיונות'));
+  on('[data-start]', () => put({ status: 'planned', version: latest() }, 'עבר ל״הבא בתור״ במשימות'));
+  on('[data-up]', () => { const seen = ideas().filter((x) => x.verdict === t.verdict), all = ideas(), i = seen.findIndex((x) => x.id === t.id); if (i < 1) return toast('כבר ראשון'); const j = all.indexOf(seen[i - 1]); return put({ sort: j ? (all[j].sort + all[j - 1].sort) / 2 : all[0].sort - 1 }, 'עלה בסדר'); });
+  const same = box.querySelector('[data-same]'); if (same) same.onclick = () => openFeat('כבר קיים באפליקציה', `<p>${esc(t.title)}</p><label>איזה פיצ׳ר זה?<select id="is-f">${Object.entries(FEAT_GROUPS).map(([g, l]) => `<optgroup label="${l}">${D.feats.list.filter((f) => f.g === g).map((f) => `<option value="${esc(f.id)}">${esc(f.n)}</option>`).join('')}</optgroup>`).join('')}</select></label>`, async (d) => { await linkIdea(t, d.querySelector('#is-f').value); return true; });
+}
+function openIdea(t) {
+  const at = ideaPlace(t), gone = t.status === 'dropped';
+  const d = openFeat(t.title, `${t.note ? `<p>${esc(t.note)}</p>` : ''}<p class="mute small">${esc(ideaFrom(t))}</p>${at ? `<p>${featPill(at.s)} מגרסה ${esc(at.v)}${at.f.n === t.title ? '' : `, בתור ״${esc(at.f.n)}״`}</p>` : ''}
+    ${gone ? '<div class="idea-acts"><button class="soft" data-back>להחזיר לרעיונות</button></div>' : `${ideaActs(t)}<p class="idea-more"><button class="text-key" data-same>${at ? 'לחבר לפיצ׳ר אחר' : 'כבר קיים באפליקציה'}</button><button class="text-key" data-up>להעלות בסדר</button>${t.verdict === 'want' ? '<button class="text-key" data-start>להעביר למשימות</button>' : ''}</p>`}`, () => true);
+  d.querySelector('[data-ok]').remove(); wireIdea(d, t); d.querySelector('[data-no]').focus();
+}
 W.ideas = () => {
-  const of = (el) => Number(el.closest('[data-id]').dataset.id), put = (id, row, ok) => upd('tasks', row, 'id', id, ok);
-  document.querySelectorAll('[data-idea]').forEach((b) => (b.onclick = () => { ideaTab = b.dataset.idea; show('ideas'); }));
-  document.querySelectorAll('.js-say').forEach((b) => (b.onclick = () => (b.dataset.say === 'no' ? put(of(b), { status: 'dropped', verdict: null }, 'עבר ל״לא עושים״') : put(of(b), { verdict: b.dataset.say }, 'נשמר'))));
-  document.querySelectorAll('.js-back').forEach((b) => (b.onclick = () => put(of(b), { status: 'idea' }, 'חזר לרעיונות')));
-  document.querySelectorAll('.js-start').forEach((b) => (b.onclick = () => put(of(b), { status: 'planned', version: latest() }, 'עבר ל״הבא בתור״ במשימות')));
-  document.querySelectorAll('.js-up').forEach((b) => (b.onclick = () => { // one place up among the ideas shown now
-    const seen = ideas().filter(IDEA_TABS.find(([k]) => k === ideaTab)[2]), all = ideas(), i = seen.findIndex((t) => t.id === of(b)); if (i < 1) return;
-    const j = all.indexOf(seen[i - 1]); put(of(b), { sort: j ? (all[j].sort + all[j - 1].sort) / 2 : all[0].sort - 1 }, 'עלה בסדר'); }));
+  document.querySelectorAll('[data-idea]').forEach((b) => (b.onclick = () => { ideaTab = b.dataset.idea; ideaAt = 0; show('ideas'); }));
+  document.querySelectorAll('[data-one]').forEach((b) => (b.onclick = () => openIdea(D.tasks.find((t) => t.id === Number(b.dataset.one)))));
+  const card = $('.idea-one'); if (card) { wireIdea(card, D.tasks.find((t) => t.id === Number(card.dataset.id))); const skip = card.querySelector('[data-skip]'); if (skip) skip.onclick = () => { ideaAt++; show('ideas'); }; }
   $('#ni-go').onclick = async () => {
     const title = $('#ni-t').value.trim(); if (!title) return toast('צריך לכתוב מה');
     const { error } = await sb.from('tasks').insert({ title, note: $('#ni-n').value.trim() || null, status: 'idea', area: $('#ni-a').value || null, origin: 'alon', verdict: 'want', sort: Math.max(0, ...ideas().map((t) => t.sort)) + 1 });
@@ -1083,27 +1199,63 @@ const nameOf = (id) => { const p = D.profiles.find((x) => x.id === id); return p
 /** With the family name, so two people with one first name are told apart. Only in the list of people and in reports. */
 const full = (p) => [p.name, p.last_name].filter(Boolean).join(' ') || 'בלי שם';
 const STATE = { approved: ['p-ok', 'בפנים'], pending: ['p-wait', 'מחכה'], blocked: ['p-bad', 'חסום'], rejected: ['p-bad', 'נדחה'] };
+const PERSON = { help: ['p-org', 'צריך עזרה'], quiet: ['f-mid', 'שקט'], fresh: ['p-plan', 'חדש'], ok: ['p-ok', 'תקין'], bye: ['p-mute', 'עוזב'] };
+const daysSince = (d) => Math.max(0, Math.round((new Date(today()) - new Date(new Date(d).toLocaleDateString('sv-SE'))) / 864e5)), inDays = (n) => (n === 0 ? 'היום' : n === 1 ? 'אתמול' : `לפני ${n} ימים`);
+/** One state for each person, the reason in words, and what to do. Only from what the server already gives here: when they joined, the state of Garmin, the last run that arrived, and reports. Use of the app itself is anonymous, so "quiet" speaks about runs and not about opening the app. */
+function personState(p) {
+  const x = D.sources.find((y) => y.id === p.id), bye = D.leaving.find((y) => y.id === p.id), about = openReports().filter((r) => r.about === p.id).length, wrote = openReports().filter((r) => !r.about && r.reporter === p.id).length, todo = x ? fix(x) : '', sleepy = x && health(x)[1] === 'שקט יותר משבועיים', joined = daysSince(p.created_at), run = x?.last_run ? daysSince(x.last_run) : null;
+  if (bye) return { k: 'bye', why: `החשבון יימחק ${bye.leave_after ? `ב-${day(bye.leave_after)}` : 'בקרוב'}`, todo: 'הבקשה הגיעה מתוך האפליקציה, והמחיקה קורית לבד.' };
+  if (about) return { k: 'help', why: about === 1 ? 'דיווח פתוח על החשבון הזה' : `${about} דיווחים פתוחים על החשבון הזה`, todo: 'לקרוא ולהחליט תוך יממה.', key: 'לפתוח את הדיווחים', to: 'reports' };
+  if (todo && !sleepy) return { k: 'help', why: `Garmin: ${health(x)[1]}`, todo, key: 'לפרטי החיבור', to: 'sources' };
+  if (wrote) return { k: 'help', why: 'משוב שמחכה לך', todo: 'לקרוא ולענות.', key: 'לפתוח את המשוב', to: 'reports' };
+  if (run !== null && run <= 14) return { k: 'ok', why: `ריצה אחרונה ${inDays(run)}` };
+  if (run === null && joined <= 14) return { k: 'fresh', why: `הצטרפות ${inDays(joined)}, עוד בלי ריצה` };
+  return { k: 'quiet', why: run === null ? `שום ריצה לא הגיעה מאז ההצטרפות, ${inDays(joined)}` : `הריצה האחרונה הגיעה ${inDays(run)}`, todo: todo || 'לשאול אם היו ריצות, ואם השעון או Apple Health מחוברים לאפליקציה.' };
+}
+let personShow = 'all';
 R.people = () => {
-  const all = [...people()].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))), by = (...s) => all.filter((p) => s.includes(p.status)), wait = pending(), inside = by('approved'), out = by('rejected', 'blocked'), later = D.profiles.filter((p) => D.later.includes(p.id)), src = new Map(D.sources.map((x) => [x.id, x]));
-  const row = (p) => { const x = src.get(p.id), [c, l] = x ? health(x) : ['p-mute', 'לא מחובר'], n = D.reports.filter((y) => y.about === p.id).length;
-    return `<tr data-p="${p.id}"><td><b>${esc(full(p))}</b>${n ? ` <span class="pill p-org">${n === 1 ? 'דיווח אחד' : `${n} דיווחים`}</span>` : ''}</td><td class="mute">${day(p.created_at)}</td><td><span class="pill ${c}">${l}</span></td><td class="mute">${x?.last_run ? day(x.last_run) : 'עוד לא'}</td><td class="n"><button class="quiet js-later">לא לספור</button> <button class="quiet js-block">לחסום</button></td></tr>`; };
+  const all = people(), wait = pending(), out = all.filter((p) => ['rejected', 'blocked'].includes(p.status)), later = D.profiles.filter((p) => D.later.includes(p.id)), order = Object.keys(PERSON);
+  const list = all.filter((p) => p.status === 'approved').map((p) => ({ p, ...personState(p) })).sort((a, b) => order.indexOf(a.k) - order.indexOf(b.k) || String(b.p.created_at).localeCompare(String(a.p.created_at))), n = (k) => list.filter((x) => x.k === k).length;
+  if (personShow !== 'all' && !n(personShow)) personShow = 'all';
+  const shown = list.filter((x) => personShow === 'all' || x.k === personShow), line = (p, pill, why) => `<li><button data-who="${esc(p.id)}"><b>${esc(full(p))}</b><span class="mute">${esc(why)}</span>${pill}</button></li>`, pillOf = (k) => `<span class="pill ${PERSON[k][0]}">${PERSON[k][1]}</span>`;
+  const head = !list.length ? '' : `${say(list.length, 'אדם אחד באפליקציה', 'אנשים באפליקציה')}. ${n('help') ? say(n('help'), 'אחד צריך עזרה', 'צריכים עזרה') : 'אף אחד לא צריך עזרה'}${n('quiet') ? `, ${say(n('quiet'), 'אחד שקט', 'שקטים')}` : ''}.`;
+  const rest = (t, l) => (l.length ? `<details class="section panel fold"><summary><span>${t} (${l.length})</span></summary><ul class="folk">${l.map((p) => line(p, `<span class="pill ${STATE[p.status][0]}">${STATE[p.status][1]}</span>`, `הצטרפות ${day(p.created_at)}`)).join('')}</ul></details>` : '');
   return `
   ${wait.length ? `<div class="panel"><h2 class="due">מחכים לאישור שלך</h2><div class="wide"><table><tbody>${wait.map((p) => `<tr data-p="${p.id}"><td><b>${esc(full(p))}</b></td><td class="mute">נרשם ${ago(p.created_at)}</td><td class="n"><button class="primary js-yes">לאשר</button> <button class="quiet js-later">לא לספור</button> <button class="quiet js-no">לדחות</button></td></tr>`).join('')}</tbody></table></div></div>` : ''}
-  <div class="${wait.length ? 'section ' : ''}panel"><h2>בפנים (${inside.length})</h2>${inside.length ? `<div class="wide"><table><thead><tr><th>שם</th><th>הצטרף</th><th>Garmin</th><th>ריצה אחרונה שהגיעה</th><th></th></tr></thead><tbody>${inside.map(row).join('')}</tbody></table></div><p class="mute small">מי שנרשם נכנס מיד. ״לא לספור״ מתאים לחשבון ניסיון שלך: הוא נשאר באפליקציה, יורד מהרשימה ומכל המספרים, ואפשר להחזיר.</p>` : '<div class="empty">עוד אין משתמשים. מי שנרשם נכנס מיד, וכאן תופיע שורה לכל אדם.</div>'}</div>
-  ${out.length ? `<div class="section panel"><h2>חסומים ונדחים (${out.length})</h2><div class="wide"><table><tbody>${out.map((p) => `<tr data-p="${p.id}"><td><b>${esc(full(p))}</b></td><td><span class="pill p-bad">${STATE[p.status][1]}</span></td><td class="n"><button class="quiet js-yes">להחזיר</button></td></tr>`).join('')}</tbody></table></div></div>` : ''}
-  ${later.length ? `<details class="section panel fold"><summary><span>לא נספרים (${later.length})</span></summary><div class="wide"><table><tbody>${later.map((p) => `<tr data-p="${p.id}"><td>${esc(full(p))}</td><td class="mute">נרשם ${day(p.created_at)}</td><td><span class="pill ${STATE[p.status][0]}">${STATE[p.status][1]}</span></td><td class="n"><button class="quiet js-again">להחזיר לספירה</button></td></tr>`).join('')}</tbody></table></div></details>` : ''}`;
+  ${list.length ? `<p class="folk-say ${wait.length ? 'section' : ''}">${head}</p>
+  <div class="seg wrap-seg" role="group" aria-label="אילו אנשים להציג">${[['all', 'כולם', list.length], ...order.map((k) => [k, PERSON[k][1], n(k)])].filter((x) => x[2]).map(([k, l, c]) => `<button data-folk="${k}" class="${personShow === k ? 'on' : ''}" aria-pressed="${personShow === k}">${l} (${c})</button>`).join('')}</div>
+  <ul class="folk panel">${shown.map((x) => line(x.p, pillOf(x.k), x.why)).join('')}</ul>
+  <p class="mute small">״שקט״: יותר משבועיים בלי ריצה שהגיעה לשרת. כניסות לאפליקציה הן אנונימיות, ולכן לא רואים אותן כאן.</p>` : '<div class="panel empty">עוד אין משתמשים. מי שנרשם נכנס מיד, וכאן תופיע שורה לכל אדם.</div>'}
+  ${rest('חסומים ונדחים', out)}${rest('לא נספרים', later)}`;
 };
 /** Closing someone out: they cannot use the app, and friends stop seeing them. Asked first, and can be undone. */
 const askBlock = (id) => confirm(`לחסום את ${nameOf(id)}?\n\nהחשבון ייסגר באפליקציה, והחברים לא יראו אותו. אפשר לבטל את החסימה אחר כך.`);
-W.people = () => document.querySelectorAll('[data-p]').forEach((tr) => {
-  const id = tr.dataset.p, on = (c, f) => { const b = tr.querySelector(c); if (b) b.onclick = f; }, st = (row, ok) => upd('profiles', row, 'id', id, ok);
-  const aside = async (q, ok) => { const { error } = await q; if (error) return toast('לא נשמר: ' + error.message); await load(); show('people'); toast(ok); };
+/** The keys that change an account. Used in the list of those who wait, and in the card of one person. */
+function wirePerson(box, id) {
+  const on = (c, f) => { const b = box.querySelector(c); if (b) b.onclick = f; }, st = (row, ok) => { shutFeat(); return upd('profiles', row, 'id', id, ok); };
+  const aside = async (q, ok) => { const { error } = await q; if (error) return toast('לא נשמר: ' + error.message); shutFeat(); await load(); show('people'); toast(ok); };
   on('.js-yes', () => st({ status: 'approved', approved_at: new Date().toISOString() }, 'אושר'));
   on('.js-no', () => confirm(`לדחות את ${nameOf(id)}?`) && st({ status: 'rejected' }, 'נדחה'));
   on('.js-block', () => askBlock(id) && st({ status: 'blocked' }, 'נחסם'));
   on('.js-later', () => aside(sb.from('owner_later').insert({ who: id }), 'לא ייספר'));
   on('.js-again', () => aside(sb.from('owner_later').delete().eq('who', id), 'חזר לספירה'));
-});
+}
+/** The card of one person: the state, what to do about it, and the facts. What friends see (plans, friends, comments) is never here. */
+function openPerson(id) {
+  const p = D.profiles.find((y) => y.id === id); if (!p) return;
+  const x = D.sources.find((y) => y.id === id), aside = D.later.includes(id), inApp = p.status === 'approved', s = inApp && !aside ? personState(p) : null, by = D.invites.find((i) => i.used_by === id), n = D.reports.filter((r) => r.about === id).length, runs = Number(x?.runs_garmin ?? 0) + Number(x?.runs_strava ?? 0);
+  const facts = [['הצטרפות', day(p.created_at)], by && ['הזמנה של', nameOf(by.inviter)], ['Garmin', x ? health(x)[1] : 'לא מחובר'], x?.strava_since && ['Strava', 'מחובר'], ['ריצות בשרת', runs ? fmt(runs) : 'עוד אין'], x?.last_run && ['ריצה אחרונה', day(x.last_run)], n && ['דיווחים על החשבון', `${n}`]].filter(Boolean);
+  const d = openFeat(full(p), `${s ? `<div class="who-now"><p><span class="pill ${PERSON[s.k][0]}">${PERSON[s.k][1]}</span> ${esc(s.why)}</p>${s.todo ? `<p>${esc(s.todo)}</p>` : ''}${s.to ? `<p><button class="primary" data-to-page="${s.to}">${s.key}</button></p>` : ''}</div>` : `<p><span class="pill ${aside ? 'p-mute' : STATE[p.status][0]}">${aside ? 'לא נספר' : STATE[p.status][1]}</span></p>`}
+    <dl class="facts">${facts.map(([l, v]) => `<div><dt>${l}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+    ${aside ? '<div class="who-acts"><button class="soft js-again">להחזיר לספירה</button></div>' : !inApp ? '<div class="who-acts"><button class="soft js-yes">להחזיר לאפליקציה</button></div>' : `<details class="fold"><summary><span>שינויים בחשבון</span></summary><div class="who-acts"><div><button class="quiet js-later">לא לספור</button><span class="mute small">לחשבון ניסיון שלך. נשאר באפליקציה, ויורד מהרשימה ומכל המספרים.</span></div><div><button class="danger js-block">לחסום</button><span class="mute small">החשבון נסגר, והחברים לא רואים אותו. אפשר לבטל.</span></div></div></details>`}`, () => true);
+  d.querySelector('[data-ok]').remove(); wirePerson(d, id); d.querySelector('[data-no]').focus();
+  const go = d.querySelector('[data-to-page]'); if (go) go.onclick = () => { shutFeat(); show(go.dataset.toPage); scrollTo(0, 0); };
+}
+W.people = () => {
+  document.querySelectorAll('[data-p]').forEach((tr) => wirePerson(tr, tr.dataset.p));
+  document.querySelectorAll('[data-who]').forEach((b) => (b.onclick = () => openPerson(b.dataset.who)));
+  document.querySelectorAll('[data-folk]').forEach((b) => (b.onclick = () => { personShow = b.dataset.folk; show('people'); }));
+};
 
 // ---------- reports: on whom, by whom, what was written, and what to do ----------
 R.reports = () => {
