@@ -8,14 +8,14 @@ const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const USD = 3.2; // rough rate, totals only
 const VIEWS = {
-  overview: ['היום', 'מה מחכה לך, ומה השתנה'], progress: ['סטטוס התקדמות', 'איפה אנחנו, מה חסר, ומה הצעד הבא'], tasks: ['משימות', 'מה עושים עכשיו, ומה אחר כך'], ideas: ['רעיונות', 'מה אפשר להוסיף, מה אתה רוצה ומה אני מציע'], versions: ['גרסאות', 'מה שינינו, מה רצינו ללמוד ומה למדנו'],
+  overview: ['היום', 'מה מחכה לך, ומה השתנה'], progress: ['סטטוס התקדמות', 'איפה אנחנו, מה חסר, ומה הצעד הבא'], tasks: ['משימות', 'מה עושים עכשיו, ומה אחר כך'], ideas: ['רעיונות', 'מה אפשר להוסיף, מה אתה רוצה ומה אני מציע'], versions: ['גרסאות ופיצ׳רים', 'מה שינינו, מה רצינו ללמוד ומה למדנו'],
   people: ['אנשים', 'מי בפנים, ומי צריך עזרה'], reports: ['דיווחים', 'מה דווח, על מי, ומה עושים'], review: ['בודק Apple', 'האם נכנס, ומה כבר ניסה'], invites: ['הזמנות ועוזבים', 'מי הזמין את מי, ומי ביקש למחוק חשבון'],
   glance: ['גרפים', 'הסיכום, המשפך והגרפים שבחרת'],
   usage: ['טבלאות', 'הפעילות בכל שבוע, והשימוש לפי גרסה'], sources: ['חיבורים', 'מה מחובר, מה הגיע ומתי'], crashes: ['תקלות', 'קריסות אנונימיות לפי גרסה'], costs: ['עלויות', 'כמה זה עולה בחודש, וכמה לכל משתמש'], docs: ['מסמכים', 'קבצים פרטיים. נשמרים בשרת ונפתחים רק לך'],
 };
 /** The side menu has six areas. Most of them have parts, picked at the top of the page. What is needed only now and then (documents, Apple's reviewer) is under the system. */
 const AREA = { people: ['people', 'reports', 'invites'], numbers: ['glance', 'usage'], versions: ['versions', 'tasks', 'progress'], ideas: ['ideas'], system: ['sources', 'crashes', 'costs', 'docs', 'review'] };
-const AREA_NAME = { people: 'אנשים', numbers: 'מספרים', versions: 'גרסאות', ideas: 'רעיונות', system: 'מערכת' };
+const AREA_NAME = { people: 'אנשים', numbers: 'Stats', versions: 'גרסאות', ideas: 'רעיונות', system: 'מערכת' };
 const areaOf = (v) => Object.keys(AREA).find((a) => AREA[a].includes(v)) ?? v;
 const BY_VERSION = ['usage', 'versions', 'crashes'];
 const STATUS = [['idea', 'רעיון'], ['planned', 'מתוכנן'], ['doing', 'בעבודה'], ['waiting', 'מחכה'], ['done', 'יצא']];
@@ -882,18 +882,18 @@ const leavers = () => D.leaving.length ? `
 
 // ---------- features by version ----------
 /** One status for each feature in each version. The names and the notes are in the database (owner_settings), never in this public code. */
-const FEAT = { // green is only for what was seen working for real, so a feature that only looks finished stays yellow
-  good: ['מצוין', '✓✓', 'f-ok', 'עובד אצל אנשים אמיתיים, בלי תקלות'], on: ['עובד', '✓', 'f-ok', 'נראה עובד באייפון אמיתי או מול השירות האמיתי'],
-  look: ['לא הוכח', '?', 'f-mid', 'בנוי ועבר בדיקות במחשב. אף אחד עוד לא ראה אותו עובד באמת'], issue: ['יש בעיה', '!', 'f-mid', 'עובד, אבל לא תמיד או לא עד הסוף'],
+const FEAT = { // green: seen working for real, or had a fault that was fixed (Alon, 31.12.2026). Built and never seen for real stays yellow
+  good: ['מצוין', '✓✓', 'f-ok', 'עובד אצל אנשים אמיתיים, בלי תקלות'], on: ['עובד', '✓', 'f-ok', 'נראה עובד באייפון או מול השירות האמיתי, או שהייתה בו תקלה והיא תוקנה'],
+  look: ['לא הוכח', '?', 'f-mid', 'בנוי ועבר בדיקות במחשב. עוד לא ראינו אותו עובד באמת'], issue: ['יש בעיה', '!', 'f-mid', 'עובד, אבל לא תמיד או לא עד הסוף'],
   bug: ['לא עובד', '✕', 'f-bad', 'נותן תוצאה לא נכונה, או לא פועל'], plan: ['מתוכנן', '○', 'f-no', 'רוצים אותו, עוד לא בנוי'], off: ['כבוי', '–', 'f-no', 'בנוי, ובכוונה לא מופעל'], none: ['אין', '', 'f-no', 'לא נמצא בגרסה הזו'],
 };
 const FEAT_GROUPS = { friends: 'חברים', plan: 'תכנון ויומן', data: 'שעון ונתונים', runs: 'אימונים', me: 'חשבון ופרטיות' }, FEAT_KEY = /^features (\d+\.\d+(?:\.\d+)?)$/;
 const FEAT_LEVEL = { bug: 0, issue: 1, look: 2, on: 3, good: 4 }, featIn = (k) => k in FEAT_LEVEL;
-let featShow = 'all', restOpen = false;
+let featShow = 'all';
 function readFeats(rows) {
   const out = { list: [], by: {}, at: {} }, date = (x) => (/^\d{4}-\d\d-\d\d$/.test(x ?? '') ? x : null);
   for (const { key, value } of rows) {
-    if (key === 'features') out.list = (Array.isArray(value?.list) ? value.list : []).filter((f) => f && f.id && f.n).map((f) => ({ id: String(f.id), n: String(f.n), g: Object.hasOwn(FEAT_GROUPS, f.g) ? f.g : 'friends', less: f.less === true, ideas: Array.isArray(f.ideas) ? f.ideas.filter(Number.isInteger) : [] }));
+    if (key === 'features') out.list = (Array.isArray(value?.list) ? value.list : []).filter((f) => f && f.id && f.n).map((f) => ({ id: String(f.id), n: String(f.n), g: Object.hasOwn(FEAT_GROUPS, f.g) ? f.g : 'friends', ideas: Array.isArray(f.ideas) ? f.ideas.filter(Number.isInteger) : [] }));
     const v = FEAT_KEY.exec(key)?.[1]; if (v) out.at[v] = { sent: date(value?.sent), due: date(value?.due), need: String(value?.need ?? '') }; if (v) out.by[v] = new Map(Object.entries(value?.s ?? {}).filter(([, x]) => Array.isArray(x) && Object.hasOwn(FEAT, x[0])).map(([id, x]) => [id, { s: x[0], t: String(x[1] ?? '') }]));
   }
   return out;
@@ -928,15 +928,14 @@ function drawFeats() {
   const cell = (v, f, i) => { const x = featOf(v, f.id), m = !one && i ? featMove(v, f.id) : null, tag = ['added', 'fixed'].includes(m) ? FEAT_MOVE[m] : null; return `<td class="feat-c"><button class="feat-key ${FEAT[x.s][2]}" data-feat="${esc(f.id)}" data-of="${esc(v)}" aria-label="${esc(f.n)}, גרסה ${esc(v)}: ${FEAT[x.s][0]}${tag ? `, ${tag[0]}` : ''}. לפירוט"><i aria-hidden="true">${FEAT[x.s][1]}</i>${tag ? `<span class="pill f-${m}">${tag[0]}</span>` : ''}</button></td>`; };
   const row = (f) => { const m = one ? featMove(pick, f.id) : null; return `<tr><th scope="row"><button class="feat-name" data-name="${esc(f.id)}" title="לשנות שם או תחום">${esc(f.n)}</button></th>${cols.map((v, i) => cell(v, f, i)).join('')}${before ? `<td class="feat-m">${m ? `<span class="pill ${FEAT_MOVE[m][1]}">${FEAT_MOVE[m][0]}</span>` : ''}</td>` : ''}</tr>`; };
   const wide = 1 + cols.length + (before ? 1 : 0);
-  const rest = list.filter((f) => f.less), head = (v) => `<th><button class="feat-ver" data-when="${esc(v)}" aria-label="גרסה ${esc(v)}: ${esc(verWhen(v).join(', '))}. לשינוי התאריכים"><b>${esc(v)}</b>${verWhen(v).map((x) => `<span>${esc(x)}</span>`).join('')}</button></th>`;
+  const head = (v) => `<th><button class="feat-ver" data-when="${esc(v)}" aria-label="גרסה ${esc(v)}: ${esc(verWhen(v).join(', '))}. לשינוי התאריכים"><b>${esc(v)}</b>${verWhen(v).map((x) => `<span>${esc(x)}</span>`).join('')}</button></th>`;
   const table = (list) => `<div class="wide"><table class="feat-table ${one ? 'one' : ''}"><thead><tr><th>פיצ׳ר</th>${cols.map(head).join('')}${before ? `<th>לעומת ${esc(before)}</th>` : ''}</tr></thead>
   ${Object.entries(FEAT_GROUPS).map(([g, l]) => { const mine = list.filter((f) => f.g === g); return mine.length ? `<tbody><tr class="feat-g"><th colspan="${wide}" scope="rowgroup">${l}</th></tr>${mine.map(row).join('')}</tbody>` : ''; }).join('') || `<tbody><tr><td colspan="${wide}" class="empty">${{ bad: 'אין כרגע תקלות.', look: 'אין פיצ׳ר שמחכה להוכחה.' }[featShow] ?? (featShow === 'fixed' ? 'לא תוקנה כאן תקלה.' : 'אין כאן פיצ׳ר חדש.')}</td></tr></tbody>`}</table></div>`;
   const used = Object.keys(FEAT).filter((k) => D.feats.list.some((f) => cols.some((v) => featOf(v, f.id).s === k)));
   return `<section class="panel feats"><h2>${one ? 'הפיצ׳רים' : 'פיצ׳רים לפי גרסה'}</h2>
   <div class="seg" role="group" aria-label="אילו פיצ׳רים להציג">${[['all', 'הכול'], ['added', 'חדש'], ['fixed', 'תוקן'], ['bad', 'יש בעיה'], ['look', 'לא הוכח']].map(([k, l]) => `<button data-fshow="${k}" class="${featShow === k ? 'on' : ''}" aria-pressed="${featShow === k}">${l}</button>`).join('')}</div>
   <ul class="feat-keys">${used.filter((k) => k !== 'none').map((k) => `<li>${featPill(k)}</li>`).join('')}</ul>
-  ${table(list.filter((f) => !f.less))}
-  ${rest.length ? `<details class="fold feat-rest"${restOpen || featShow !== 'all' ? ' open' : ''}><summary><span>${say(rest.length, 'עוד פיצ׳ר אחד, פחות מרכזי', 'פיצ׳רים נוספים, פחות מרכזיים')}</span></summary>${table(rest)}</details>` : ''}
+  ${table(list)}
   <p class="mute small">ריבוע ריק: הפיצ׳ר לא היה בגרסה הזו. לחיצה על ריבוע פותחת את הפירוט, ולחיצה על מספר הגרסה את התאריכים.</p>${add}</section>`;
 }
 /** Read the row again just before writing, so a change made on the phone is not lost. `turn` gets the value and gives the new one, or null to stop. */
@@ -969,7 +968,6 @@ function wireFeats() {
     // First only the details. Saving shows up together with the fields.
     const ok = d.querySelector('[data-ok]'), edit = d.querySelector('#fs-edit'); ok.hidden = true; edit.ontoggle = () => { ok.hidden = !edit.open; }; d.querySelector('[data-no]').focus();
   }));
-  const rest = $('.feat-rest'); if (rest) rest.ontoggle = () => { if (rest.isConnected && featShow === 'all') restOpen = rest.open; };
   document.querySelectorAll('[data-when]').forEach((b) => (b.onclick = () => {
     const v = b.dataset.when, ver = D.versions.find((x) => x.version === v), { sent, due } = D.feats.at[v] ?? {}, field = (id, l, x) => `<label>${l}<input type="date" id="${id}" value="${esc(x ?? '')}"></label>`;
     openFeat(`גרסה ${v}`, `${ver ? field('fv-out', 'יצאה לחנות', ver.released) : ''}${field('fv-sent', 'נשלחה לאפל', sent)}${field('fv-due', 'מתוכננת ל', due)}<label>מה חסר כדי לשחרר<input id="fv-need" maxlength="120" value="${esc(D.feats.at[v]?.need ?? '')}"></label><p class="mute small">${ver ? 'תאריך היציאה מופיע ברגע שממלאים אותו. עד אז רואים מתי היא נשלחה.' : 'תאריך יציאה אפשר למלא אחרי שמוסיפים את הגרסה בתחתית העמוד.'}</p>`,
@@ -981,8 +979,8 @@ function wireFeats() {
   }));
   document.querySelectorAll('[data-name]').forEach((b) => (b.onclick = () => {
     const id = b.dataset.name, f = D.feats.list.find((x) => x.id === id);
-    const d = openFeat(f.n, `<label>שם<input id="fn-n" maxlength="60" value="${esc(f.n)}"></label><label>תחום<select id="fn-g">${Object.entries(FEAT_GROUPS).map(([k, l]) => `<option value="${k}" ${k === f.g ? 'selected' : ''}>${l}</option>`).join('')}</select></label><label class="feat-main"><input type="checkbox" id="fn-top" ${f.less ? '' : 'checked'}> בטבלה הראשית</label>`,
-      (box) => { const n = box.querySelector('#fn-n').value.trim(), g = box.querySelector('#fn-g').value, less = !box.querySelector('#fn-top').checked; if (!n) return toast('צריך לכתוב שם'), false; return putFeat('features', (was) => ({ list: (was?.list ?? []).map((x) => (x.id === id ? { ...x, n, g, less } : x)) }), 'נשמר'); });
+    const d = openFeat(f.n, `<label>שם<input id="fn-n" maxlength="60" value="${esc(f.n)}"></label><label>תחום<select id="fn-g">${Object.entries(FEAT_GROUPS).map(([k, l]) => `<option value="${k}" ${k === f.g ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`,
+      (box) => { const n = box.querySelector('#fn-n').value.trim(), g = box.querySelector('#fn-g').value; if (!n) return toast('צריך לכתוב שם'), false; return putFeat('features', (was) => ({ list: (was?.list ?? []).map((x) => (x.id === id ? { ...x, n, g } : x)) }), 'נשמר'); });
     const off = document.createElement('button'); off.className = 'danger'; off.textContent = 'למחוק מהטבלה'; d.querySelector('.row:last-child').append(off);
     off.onclick = async () => { if (confirm(`למחוק את ״${f.n}״ מכל הגרסאות בטבלה?`) && await putFeat('features', (was) => ({ list: (was?.list ?? []).filter((x) => x.id !== id) }), 'נמחק מהטבלה')) { d.close(); d.remove(); } };
   }));
@@ -1002,14 +1000,14 @@ function verState(v) {
 }
 /** What still stands between a version and the people. The rest is read from the table, so it is never old. */
 function verNeed(v) {
-  const st = verState(v), own = D.feats.at[v]?.need, names = (k) => D.feats.list.filter((f) => !f.less && k.includes(featOf(v, f.id).s)).map((f) => f.n), bad = names(['bug', 'issue']), look = names(['look']).length, plan = names(['plan']).length;
+  const st = verState(v), own = D.feats.at[v]?.need, names = (k) => D.feats.list.filter((f) => k.includes(featOf(v, f.id).s)).map((f) => f.n), bad = names(['bug', 'issue']), look = names(['look']).length, plan = names(['plan']).length;
   if (st.wait) return [own, 'תשובה מ-Apple, ואז האישור שלך לשחרר'].filter(Boolean);
-  return st.open ? [own, bad.length && `לתקן: ${bad.slice(0, 3).join(', ')}${bad.length > 3 ? ' ועוד' : ''}`, plan && `לבנות: ${say(plan, 'פיצ׳ר אחד', 'פיצ׳רים')}`, look && `לראות עובד באייפון: ${say(look, 'פיצ׳ר אחד', 'פיצ׳רים')}`].filter(Boolean) : [];
+  return st.open ? [own, bad.length && `פיצ׳רים לתקן: ${bad.slice(0, 3).join(', ')}${bad.length > 3 ? ' ועוד' : ''}`, plan && `לבנות: ${say(plan, 'פיצ׳ר אחד', 'פיצ׳רים')}`, look && `עוד לא ראינו עובד באייפון: ${say(look, 'פיצ׳ר אחד', 'פיצ׳רים')}`].filter(Boolean) : [];
 }
 /** The table in one line: how much was seen working, how much was not yet, and what does not work. */
 function verBar(v) {
-  const n = (k) => D.feats.list.filter((f) => !f.less && k.includes(featOf(v, f.id).s)).length, parts = [['f-ok', n(['on', 'good']), 'עובד', 'עובדים'], ['f-mid', n(['look']), 'לא הוכח', 'לא הוכחו'], ['f-warn', n(['issue']), 'עם בעיה', 'עם בעיה'], ['f-bad', n(['bug']), 'לא עובד', 'לא עובדים']].filter((x) => x[1]);
-  return parts.length ? `<span class="ver-bar" aria-hidden="true">${parts.map(([c, k]) => `<i class="${c}" style="flex:${k}"></i>`).join('')}</span><span class="ver-n">${parts.map(([c, k, one, many]) => `<span><i class="${c}" aria-hidden="true"></i>${k} ${k === 1 ? one : many}</span>`).join('')}</span>` : '';
+  const n = (k) => D.feats.list.filter((f) => k.includes(featOf(v, f.id).s)).length, parts = [['f-ok', n(['on', 'good']), 'עובד', 'עובדים'], ['f-mid', n(['look']), 'לא הוכח', 'לא הוכחו'], ['f-warn', n(['issue']), 'עם בעיה', 'עם בעיה'], ['f-bad', n(['bug']), 'לא עובד', 'לא עובדים']].filter((x) => x[1]);
+  return parts.length ? `<span class="ver-of">${say(parts.reduce((a, x) => a + x[1], 0), 'פיצ׳ר אחד', 'פיצ׳רים')} בגרסה</span><span class="ver-bar" aria-hidden="true">${parts.map(([c, k]) => `<i class="${c}" style="flex:${k}"></i>`).join('')}</span><span class="ver-n">${parts.map(([c, k, one, many]) => `<span><i class="${c}" aria-hidden="true"></i>${k} ${k === 1 ? one : many}</span>`).join('')}</span>` : '';
 }
 const openTasks = (v) => D.tasks.filter((t) => t.version === v && ['doing', 'waiting', 'planned'].includes(t.status)).length;
 /** The dates only. The state is already written in the coloured mark beside the number. */
